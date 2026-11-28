@@ -61,3 +61,6 @@ class RAGPipeline:
         """Check whether the collection exists and has data."""
         return self._store.collection_exists() and self._store.count() > 0
 
+
+CardioRAGPipeline = RAGPipeline
+

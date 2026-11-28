@@ -24,7 +24,9 @@ class AgentConfig(BaseModel):
     ollama_base_url: str = Field(
         default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
     )
-    llm_model: str = Field(default_factory=lambda: os.getenv("LLM_MODEL_NAME", "cardio-qwen2.5-7b"))
+    llm_model: str = Field(
+        default_factory=lambda: os.getenv("OLLAMA_MODEL") or os.getenv("LLM_MODEL_NAME", "cardio-qwen")
+    )
     mock_llm: bool = Field(default_factory=lambda: _env_bool("MOCK_LLM", False))
     mlflow_tracking_uri: str = Field(
         default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")

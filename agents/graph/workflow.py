@@ -11,13 +11,13 @@ from agents.configs.settings import AgentConfig
 from agents.knowledge_rag_agent.agent import KnowledgeRAGAgent
 from agents.reasoning_llm_agent.agent import ReasoningLLMAgent
 from agents.state.graph_state import CardioAgentState
-from rag_engine.pipeline.rag_pipeline import CardioRAGPipeline
+from rag_engine.pipeline.rag_pipeline import RAGPipeline
 
 
 def build_cardio_graph(
     *,
     config: AgentConfig | None = None,
-    rag_pipeline: CardioRAGPipeline | None = None,
+    rag_pipeline: RAGPipeline | None = None,
 ):
     """Build and compile the 3-agent LangGraph workflow."""
     cfg = config or AgentConfig()
@@ -41,7 +41,7 @@ def run_cardio_workflow(
     initial_state: CardioAgentState | None = None,
     *,
     config: AgentConfig | None = None,
-    rag_pipeline: CardioRAGPipeline | None = None,
+    rag_pipeline: RAGPipeline | None = None,
 ) -> dict[str, Any]:
     """Execute the compiled 3-agent LangGraph workflow synchronously."""
     compiled = build_cardio_graph(config=config, rag_pipeline=rag_pipeline)
