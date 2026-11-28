@@ -1,15 +1,14 @@
-# CardioAgent-Ops: MLflow + API (5 benchmark-v2 models) + React frontend.
-#   docker compose up --build
-#   App:    http://localhost:3000
-#   API:    http://localhost:8000   (docs at /docs)
-#   MLflow: http://localhost:5000
-# Settings: copy .env.example to .env to change ports/URLs (optional; the defaults below work).
+# CardioAgent-Ops: Docker Compose configuration (located in docker/ per PROJECT_STRUCTURE.md)
+# Run from repo root:
+#   docker compose -f docker/docker-compose.yml up --build
+# Include Milestones 3-5 (vector-db, llm-server, agent-orchestrator):
+#   docker compose -f docker/docker-compose.yml --profile agents up --build
 name: cardioagent-ops
 
 services:
   mlflow:
     build:
-      context: .
+      context: ..
       dockerfile: docker/mlflow-server/Dockerfile
     ports:
       - "${MLFLOW_PORT:-5000}:5000"
@@ -30,13 +29,13 @@ services:
 
   audio-engine:
     build:
-      context: .
+      context: ..
       dockerfile: docker/audio-engine/Dockerfile
     ports:
       - "${API_PORT:-8000}:8000"
     environment:
-      MLFLOW_TRACKING_URI: http://mlflow-server:5000          # internal address (container network)
-      MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}  # address the browser opens
+      MLFLOW_TRACKING_URI: http://mlflow-server:5000
+      MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}
       MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT: "true"
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173}
       MODEL_DIR: /app/audio_engine/artifacts/models
@@ -47,10 +46,8 @@ services:
       TF_CPP_MIN_LOG_LEVEL: "2"
       SAMPLES_DIR: /app/samples
     volumes:
-      # The 5 exported models + model_manifest.json, read-only. Loaded once at startup.
-      - ./audio_engine/artifacts/models:/app/audio_engine/artifacts/models:ro
-      # Demo WAVs for the "Try a sample" buttons (git-ignored folder, see samples/README.md). Read-only.
-      - ./samples:/app/samples:ro
+      - ../audio_engine/artifacts/models:/app/audio_engine/artifacts/models:ro
+      - ../samples:/app/samples:ro
     depends_on:
       mlflow:
         condition: service_healthy
@@ -64,15 +61,14 @@ services:
 
   react-frontend:
     build:
-      context: ./frontend
+      context: ../frontend
       dockerfile: ../docker/react-frontend/Dockerfile
       additional_contexts:
-        dockerconf: ./docker/react-frontend
+        dockerconf: ./react-frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
         VITE_MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}
     environment:
-      # Runtime override (no rebuild needed): written to /config.js at container start.
       API_URL: ${VITE_API_URL:-http://localhost:8000}
       MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}
     ports:
@@ -86,7 +82,7 @@ services:
     profiles:
       - legacy
     build:
-      context: .
+      context: ..
       dockerfile: docker/frontend/Dockerfile
     ports:
       - "8501:8501"
@@ -98,6 +94,74 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  vector-db:
+    profiles:
+      - agents
+    build:
+      context: ..
+      dockerfile: docker/vector-db/Dockerfile
+    ports:
+      - "${VECTOR_DB_PORT:-8002}:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    restart: unless-stopped
+
+  llm-server:
+    profiles:
+      - agents
+    build:
+      context: ..
+      dockerfile: docker/llm-server/Dockerfile
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+      - ../llm_finetuning/export/ollama:/models:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        SERVER_PID=$$!
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        if ! ollama list | grep -q "^cardio-qwen"; then
+          ollama create cardio-qwen -f /models/Modelfile
+        fi
+        wait $$SERVER_PID
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 20s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+    restart: unless-stopped
+
+  agent-orchestrator:
+    profiles:
+      - agents
+    build:
+      context: ..
+      dockerfile: docker/agent-orchestrator/Dockerfile
+    ports:
+      - "${ORCHESTRATOR_PORT:-8001}:8001"
+    environment:
+      AUDIO_ENGINE_URL: http://audio-engine:8000
+      OLLAMA_BASE_URL: http://llm-server:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
+      LLM_MODEL_NAME: ${OLLAMA_MODEL:-cardio-qwen}
+      LLM_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
+      VECTOR_DB_HOST: vector-db
+      VECTOR_DB_PORT: "8000"
+      MLFLOW_TRACKING_URI: http://mlflow-server:5000
+      MOCK_AUDIO: ${MOCK_AUDIO:-false}
+    depends_on:
+      - vector-db
+      - llm-server
+    restart: unless-stopped
+
 volumes:
   mlflow_data:
     name: mlflow-data
+  chroma_data:
+    name: chroma-data
+  ollama_data:
+    name: ollama-data
