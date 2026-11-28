@@ -34,6 +34,21 @@ export function axisTicks(type?: string | null): number[] {
   return scoreKind(type) === 'decision_score' ? [-3, -2, -1, 0, 1, 2, 3] : [0, 0.25, 0.5, 0.75, 1];
 }
 
+/** Fixed metric axis from 0.5 to 1.0, shared by the lane reliability rows and the benchmark lab sheet.
+ *  The axis break at 0.5 is drawn; a value below it sits on the break with an "off scale" mark. */
+export const METRIC_AXIS: [number, number] = [0.5, 1];
+export function metricPosition(value: number) {
+  const [lo, hi] = METRIC_AXIS;
+  const raw = ((value - lo) / (hi - lo)) * 100;
+  return { pct: Math.min(100, Math.max(0, raw)), clamped: raw < 0 ? 'low' : raw > 100 ? 'high' : null };
+}
+
+/** Major time step of the trace deck: the largest "nice" step that keeps at most `maxTicks` ticks. */
+export function timeStep(duration: number, maxTicks: number) {
+  for (const s of [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60]) if (duration / s <= maxTicks) return s;
+  return 120;
+}
+
 export const fmtScore = (v: number) => v.toFixed(4);
 export const fmtThreshold = (v: number) => v.toFixed(4);
 export const fmtMs = (v: number) => `${v.toFixed(2)} ms`;

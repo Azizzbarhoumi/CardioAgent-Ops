@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import App from '../App';
-import { en, fr, translate } from '../i18n';
+import { en, fr, I18nProvider, translate } from '../i18n';
+import { BenchmarkView } from './Benchmark';
 import { csvRows, toCsv, toJson, CSV_COLUMNS } from '../lib/export';
-import { fmtMs, fmtPct, fmtScore, fmtThreshold } from '../lib/display';
-import type { Analysis, ModelResult } from '../types';
+import { fmtMs, fmtPct, fmtScore, fmtThreshold, metricPosition } from '../lib/display';
+import type { Analysis, BenchmarkModel, ModelResult } from '../types';
 
 // The realistic case from the screenshot: 5 results, all Normal.
 const RAW: [string, string, 'decision_score' | 'probability', number, number, number][] = [
@@ -54,24 +55,65 @@ beforeEach(() => { try { localStorage.clear(); } catch { /* ignore */ } });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Analyze results (monitor UI)', () => {
-  it('renders the summary table before the channel grid', async () => {
+  it('rail first, then the trace deck, then the lanes in the fixed model order', async () => {
     await renderAnalyzed();
-    const table = screen.getByTestId('summary-table'), grid = screen.getByTestId('channel-grid');
-    expect(table.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const upload = screen.getByTestId('drop-zone');
-    expect(upload.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const upload = screen.getByTestId('drop-zone'), deck = screen.getByTestId('playhead'), lanes = screen.getByTestId('model-lanes');
+    expect(upload.compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(deck.compareDocumentPosition(lanes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([...lanes.querySelectorAll('article.lane')].map(a => a.getAttribute('data-model-key'))).toEqual(results.map(r => r.model_key));
+    expect([...lanes.querySelectorAll('.lane-no')].map(n => n.textContent)).toEqual(['01', '02', '03', '04', '05']);
   });
 
-  it('grid has 5 cards and the SVM group holds 2', async () => {
+  it('5 lanes and the SVM bracket holds 2', async () => {
     await renderAnalyzed();
-    expect(screen.getByTestId('channel-grid').querySelectorAll('article.model-card')).toHaveLength(5);
+    expect(screen.getByTestId('model-lanes').querySelectorAll('article.model-card')).toHaveLength(5);
     const svm = screen.getByTestId('svm-group');
     expect(within(svm).getByRole('heading', { name: 'SVM (2 kernels)' })).toBeInTheDocument();
     expect(svm.querySelectorAll('article.model-card')).toHaveLength(2);
   });
 
-  it('each card shows label, score with type, threshold, reliability and the 3 MLflow links', async () => {
+  it('a collapsed lane is the summary row: label, score, threshold and time are visible without expanding', async () => {
     await renderAnalyzed();
+    for (const r of results) {
+      const lane = document.querySelector(`article.lane[data-model-key="${r.model_key}"]`) as HTMLElement;
+      const panel = lane.querySelector('.lane-panel') as HTMLElement;
+      expect(panel.hidden).toBe(true);
+      const row = lane.querySelector('.lane-row') as HTMLElement;
+      expect(within(row).getByTestId('score').textContent).toBe(fmtScore(r.score));
+      expect(within(row).getByTestId('threshold').textContent).toBe(fmtThreshold(r.threshold));
+      expect(row).toHaveTextContent(fmtMs(r.latency_ms));
+      expect(row.querySelector('.prediction')!.textContent).toBe('Normal');
+      expect(within(row).getByRole('button', { name: /Show details for/ })).toHaveAttribute('aria-expanded', 'false');
+    }
+  });
+
+  it('a lane expands from its toggle and "Expand all" opens and closes every lane', async () => {
+    await renderAnalyzed();
+    const lane = document.querySelector('article.lane[data-model-key="cnn_custom"]') as HTMLElement;
+    fireEvent.click(within(lane).getByRole('button', { name: 'Show details for CNN' }));
+    expect((lane.querySelector('.lane-panel') as HTMLElement).hidden).toBe(false);
+    expect(within(lane).getByRole('button', { name: 'Hide details for CNN' })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByTestId('expand-all'));
+    expect([...document.querySelectorAll<HTMLElement>('.lane-panel')].every(p => !p.hidden)).toBe(true);
+    expect(screen.getByTestId('expand-all')).toHaveTextContent('Collapse all');
+    fireEvent.click(screen.getByTestId('expand-all'));
+    expect([...document.querySelectorAll<HTMLElement>('.lane-panel')].every(p => p.hidden)).toBe(true);
+  });
+
+  it('one playhead spans both traces and the deck plot column sits on the spectrogram plot box', async () => {
+    await renderAnalyzed();
+    expect(screen.getAllByTestId('playhead')).toHaveLength(1);
+    const deck = document.querySelector('.deck') as HTMLElement;
+    const box = analysis.mel_spectrogram_axes!;
+    expect(parseFloat(deck.style.getPropertyValue('--L'))).toBeCloseTo(box.left * 100, 6);
+    expect(parseFloat(deck.style.getPropertyValue('--R'))).toBeCloseTo((1 - box.right) * 100, 6);
+    expect(deck.querySelector('.traces .overlay [data-testid="playhead"]')).not.toBeNull();
+    expect(deck.querySelector('.traces .row-mel img')).not.toBeNull();
+  });
+
+  it('each lane shows label, score with type, threshold, reliability and the 3 MLflow links', async () => {
+    await renderAnalyzed();
+    fireEvent.click(screen.getByTestId('expand-all'));
     for (const r of results) {
       const card = document.querySelector(`article.model-card[data-model-key="${r.model_key}"]`) as HTMLElement;
       const c = within(card);
@@ -91,7 +133,7 @@ describe('Analyze results (monitor UI)', () => {
       expect(c.getByRole('link', { name: /train vs test/ })).toHaveAttribute('href', r.benchmark_train_vs_test_url!);
       expect(c.getByRole('link', { name: /analysis in MLflow/ })).toHaveAttribute('href', analysis.mlflow_run_url!);
       expect(c.getByText('3-fold CV · fold 3 model')).toBeInTheDocument();
-      expect(card.querySelector('details')).toHaveTextContent('v2-fold3');
+      expect(c.getByTestId('model-details')).toHaveTextContent('v2-fold3');
     }
   });
 
@@ -104,15 +146,6 @@ describe('Analyze results (monitor UI)', () => {
       expect(pos).toBeCloseTo(expected, 2);
       const thr = (card.querySelector('[data-testid="threshold-line"]') as HTMLElement).style.left;
       expect(parseFloat(thr)).toBeCloseTo(r.score_type === 'decision_score' ? 50 : r.threshold * 100, 6);
-    }
-  });
-
-  it('summary table values equal the card values', async () => {
-    await renderAnalyzed();
-    for (const r of results) {
-      const row = document.querySelector(`tr[data-row-key="${r.model_key}"]`)!;
-      expect(row.querySelector('[data-col="score"]')!.textContent).toBe(fmtScore(r.score));
-      expect(row.querySelector('[data-col="threshold"]')!.textContent).toBe(fmtThreshold(r.threshold));
     }
   });
 
@@ -168,6 +201,7 @@ describe('i18n', () => {
 describe('exports contain exactly the values shown', () => {
   it('CSV rows match the cards', async () => {
     await renderAnalyzed();
+    fireEvent.click(screen.getByTestId('expand-all'));
     const rows = csvRows(analysis);
     expect(rows).toHaveLength(5);
     for (const row of rows) {
@@ -204,4 +238,52 @@ it('the disclaimer stays visible on every tab', async () => {
     fireEvent.click(screen.getByRole('button', { name: tab }));
     expect(screen.getByRole('note')).toHaveTextContent('not a medical device');
   }
+});
+
+describe('benchmark lab sheet (display only)', () => {
+  const cm = (tn: number, fp: number, fn: number, tp: number) => ({ labels: ['normal', 'abnormal'], matrix: [[tn, fp], [fn, tp]], tn, fp, fn, tp, total: tn + fp + fn + tp });
+  const split = (r: number, s: number, b: number) => ({ recall: r, specificity: s, balanced_accuracy: b, f1: 0.7, accuracy: 0.75, roc_auc: 0.85 });
+  const model = (key: string, name: string, rec: number[]): BenchmarkModel => ({
+    model_key: key, display_name: name, parent_run_id: `p_${key}`, benchmark_run_url: `http://localhost:5000/#/experiments/1/runs/p_${key}`,
+    train_vs_test_url: `http://localhost:5000/#/experiments/1/runs/p_${key}/artifacts/figures/train_vs_test.png`, benchmark_folds_urls: [],
+    mean: { train: split(0.95, 0.9, 0.925), validation: split(0.8, 0.8, 0.8), test: split(rec.reduce((a, b) => a + b) / 3, 0.7, 0.76) },
+    std: { train: split(0.01, 0.01, 0.01), validation: split(0.02, 0.02, 0.02), test: split(0.02, 0.03, 0.015) },
+    folds: rec.map((r, i) => ({ fold: i + 1, run_id: `${key}_f${i + 1}`, run_url: '', train: split(0.95, 0.9, 0.925), validation: split(0.8, 0.8, 0.8),
+      test: split(r, 0.7, 0.76), confusion_matrices: { test: cm(300 + i, 90, 40, 830 + i), train: cm(600, 100, 50, 1700) } })),
+  });
+  const models = [model('svm_rbf', 'SVM (RBF)', [0.82, 0.84, 0.86]), model('decision_tree', 'Decision Tree', [0.74, 0.75, 0.765])];
+  const show = () => render(<I18nProvider initial="en"><BenchmarkView models={models} /></I18nProvider>);
+
+  it('fold dots sit at the logged fold values on the fixed 0.5–1.0 axis', () => {
+    show();
+    const row = document.querySelector('[data-sheet-key="svm_rbf"]')!;
+    const dots = [...row.querySelectorAll<HTMLElement>('.dots:not(.dumbbell)')][0].querySelectorAll<HTMLElement>('i.fold');
+    expect(dots).toHaveLength(3);
+    dots.forEach((d, i) => expect(parseFloat(d.style.left)).toBeCloseTo(metricPosition(models[0].folds[i].test.recall!).pct, 6));
+  });
+
+  it('the takeaway title only quotes logged means', () => {
+    show();
+    const lo = models[1].mean.test.recall!.toFixed(3), hi = models[0].mean.test.recall!.toFixed(3);
+    expect(screen.getByRole('heading', { name: `Mean test recall (abnormal) runs from ${lo} (Tree) to ${hi} (SVM RBF)` })).toBeInTheDocument();
+  });
+
+  it('confusion matrices show the logged counts per fold and their sum, and the MLflow buttons keep the API links', () => {
+    show();
+    const card = document.querySelector('[data-cm-key="svm_rbf"]') as HTMLElement;
+    expect(card).toHaveTextContent(String(300 + 301 + 302));
+    fireEvent.click(screen.getAllByRole('radio', { name: '2' })[0]);
+    expect(card.querySelector('td.ok b')!.textContent).toBe('301');
+    fireEvent.click(screen.getByRole('radio', { name: 'Train' }));
+    expect(card.querySelector('td.ok b')!.textContent).toBe('600');
+    for (const m of models) expect(document.querySelector(`[data-chart-key="${m.model_key}"] a.cv-button`)).toHaveAttribute('href', m.benchmark_run_url);
+  });
+
+  it('"Show data table" reveals every fold value', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Show data table' }));
+    const table = screen.getByRole('button', { name: 'Hide data table' }).nextElementSibling as HTMLElement;
+    expect(table.hidden).toBe(false);
+    for (const m of models) for (const f of m.folds) expect(table).toHaveTextContent(f.test.recall!.toFixed(3));
+  });
 });
