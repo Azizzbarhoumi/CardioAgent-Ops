@@ -18,9 +18,9 @@
     "ok": true
   },
   {
-    "check": "pascal_extra_201104021355.wav svm_linear table = card",
-    "expected": "-0.5699",
-    "got": "-0.5699",
+    "check": "pascal_extra_201104021355.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -42,9 +42,9 @@
     "ok": true
   },
   {
-    "check": "pascal_extra_201104021355.wav svm_rbf table = card",
-    "expected": "0.8598",
-    "got": "0.8598",
+    "check": "pascal_extra_201104021355.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -66,9 +66,9 @@
     "ok": true
   },
   {
-    "check": "pascal_extra_201104021355.wav decision_tree table = card",
-    "expected": "0.6938",
-    "got": "0.6938",
+    "check": "pascal_extra_201104021355.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -90,9 +90,9 @@
     "ok": true
   },
   {
-    "check": "pascal_extra_201104021355.wav cnn_custom table = card",
-    "expected": "0.4951",
-    "got": "0.4951",
+    "check": "pascal_extra_201104021355.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -114,9 +114,9 @@
     "ok": true
   },
   {
-    "check": "pascal_extra_201104021355.wav vgg16_transfer table = card",
-    "expected": "0.6600",
-    "got": "0.6600",
+    "check": "pascal_extra_201104021355.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -138,9 +138,9 @@
     "ok": true
   },
   {
-    "check": "pascal_murmur_197_1308141235553_D.wav svm_linear table = card",
-    "expected": "1.1023",
-    "got": "1.1023",
+    "check": "pascal_murmur_197_1308141235553_D.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -162,9 +162,9 @@
     "ok": true
   },
   {
-    "check": "pascal_murmur_197_1308141235553_D.wav svm_rbf table = card",
-    "expected": "1.0320",
-    "got": "1.0320",
+    "check": "pascal_murmur_197_1308141235553_D.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -186,9 +186,9 @@
     "ok": true
   },
   {
-    "check": "pascal_murmur_197_1308141235553_D.wav decision_tree table = card",
-    "expected": "1.0000",
-    "got": "1.0000",
+    "check": "pascal_murmur_197_1308141235553_D.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -210,9 +210,9 @@
     "ok": true
   },
   {
-    "check": "pascal_murmur_197_1308141235553_D.wav cnn_custom table = card",
-    "expected": "0.8275",
-    "got": "0.8275",
+    "check": "pascal_murmur_197_1308141235553_D.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -234,9 +234,9 @@
     "ok": true
   },
   {
-    "check": "pascal_murmur_197_1308141235553_D.wav vgg16_transfer table = card",
-    "expected": "0.6632",
-    "got": "0.6632",
+    "check": "pascal_murmur_197_1308141235553_D.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -258,9 +258,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_246_1309199278902_D.wav svm_linear table = card",
-    "expected": "0.8144",
-    "got": "0.8144",
+    "check": "pascal_normal_246_1309199278902_D.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -282,9 +282,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_246_1309199278902_D.wav svm_rbf table = card",
-    "expected": "0.5002",
-    "got": "0.5002",
+    "check": "pascal_normal_246_1309199278902_D.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -306,9 +306,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_246_1309199278902_D.wav decision_tree table = card",
-    "expected": "0.6938",
-    "got": "0.6938",
+    "check": "pascal_normal_246_1309199278902_D.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -330,9 +330,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_246_1309199278902_D.wav cnn_custom table = card",
-    "expected": "0.7622",
-    "got": "0.7622",
+    "check": "pascal_normal_246_1309199278902_D.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -354,9 +354,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_246_1309199278902_D.wav vgg16_transfer table = card",
-    "expected": "0.6836",
-    "got": "0.6836",
+    "check": "pascal_normal_246_1309199278902_D.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -378,9 +378,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_296_1311682952647_A1.wav svm_linear table = card",
-    "expected": "0.5161",
-    "got": "0.5161",
+    "check": "pascal_normal_296_1311682952647_A1.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -402,9 +402,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_296_1311682952647_A1.wav svm_rbf table = card",
-    "expected": "0.4292",
-    "got": "0.4292",
+    "check": "pascal_normal_296_1311682952647_A1.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -426,9 +426,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_296_1311682952647_A1.wav decision_tree table = card",
-    "expected": "0.4594",
-    "got": "0.4594",
+    "check": "pascal_normal_296_1311682952647_A1.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -450,9 +450,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_296_1311682952647_A1.wav cnn_custom table = card",
-    "expected": "0.3240",
-    "got": "0.3240",
+    "check": "pascal_normal_296_1311682952647_A1.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -474,9 +474,9 @@
     "ok": true
   },
   {
-    "check": "pascal_normal_296_1311682952647_A1.wav vgg16_transfer table = card",
-    "expected": "0.4313",
-    "got": "0.4313",
+    "check": "pascal_normal_296_1311682952647_A1.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -498,9 +498,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0001.wav svm_linear table = card",
-    "expected": "0.0110",
-    "got": "0.0110",
+    "check": "physio_training-b_b0001.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -522,9 +522,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0001.wav svm_rbf table = card",
-    "expected": "0.2159",
-    "got": "0.2159",
+    "check": "physio_training-b_b0001.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -546,9 +546,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0001.wav decision_tree table = card",
-    "expected": "0.0000",
-    "got": "0.0000",
+    "check": "physio_training-b_b0001.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -570,9 +570,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0001.wav cnn_custom table = card",
-    "expected": "0.4663",
-    "got": "0.4663",
+    "check": "physio_training-b_b0001.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -594,9 +594,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0001.wav vgg16_transfer table = card",
-    "expected": "0.6455",
-    "got": "0.6455",
+    "check": "physio_training-b_b0001.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -618,9 +618,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0455.wav svm_linear table = card",
-    "expected": "1.0203",
-    "got": "1.0203",
+    "check": "physio_training-b_b0455.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -642,9 +642,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0455.wav svm_rbf table = card",
-    "expected": "0.1938",
-    "got": "0.1938",
+    "check": "physio_training-b_b0455.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -666,9 +666,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0455.wav decision_tree table = card",
-    "expected": "1.0000",
-    "got": "1.0000",
+    "check": "physio_training-b_b0455.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -690,9 +690,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0455.wav cnn_custom table = card",
-    "expected": "0.3087",
-    "got": "0.3087",
+    "check": "physio_training-b_b0455.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -714,9 +714,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-b_b0455.wav vgg16_transfer table = card",
-    "expected": "0.4408",
-    "got": "0.4408",
+    "check": "physio_training-b_b0455.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -738,9 +738,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-c_c0015.wav svm_linear table = card",
-    "expected": "3.5517",
-    "got": "3.5517",
+    "check": "physio_training-c_c0015.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -762,9 +762,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-c_c0015.wav svm_rbf table = card",
-    "expected": "0.3656",
-    "got": "0.3656",
+    "check": "physio_training-c_c0015.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -786,9 +786,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-c_c0015.wav decision_tree table = card",
-    "expected": "1.0000",
-    "got": "1.0000",
+    "check": "physio_training-c_c0015.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -810,9 +810,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-c_c0015.wav cnn_custom table = card",
-    "expected": "0.7892",
-    "got": "0.7892",
+    "check": "physio_training-c_c0015.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -834,9 +834,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-c_c0015.wav vgg16_transfer table = card",
-    "expected": "0.8830",
-    "got": "0.8830",
+    "check": "physio_training-c_c0015.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -858,9 +858,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-e_e01899.wav svm_linear table = card",
-    "expected": "0.1585",
-    "got": "0.1585",
+    "check": "physio_training-e_e01899.wav svm_linear visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -882,9 +882,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-e_e01899.wav svm_rbf table = card",
-    "expected": "-0.7682",
-    "got": "-0.7682",
+    "check": "physio_training-e_e01899.wav svm_rbf visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -906,9 +906,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-e_e01899.wav decision_tree table = card",
-    "expected": "0.0000",
-    "got": "0.0000",
+    "check": "physio_training-e_e01899.wav decision_tree visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -930,9 +930,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-e_e01899.wav cnn_custom table = card",
-    "expected": "0.0650",
-    "got": "0.0650",
+    "check": "physio_training-e_e01899.wav cnn_custom visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -954,9 +954,9 @@
     "ok": true
   },
   {
-    "check": "physio_training-e_e01899.wav vgg16_transfer table = card",
-    "expected": "0.3616",
-    "got": "0.3616",
+    "check": "physio_training-e_e01899.wav vgg16_transfer visible in collapsed lane",
+    "expected": "true",
+    "got": "true",
     "ok": true
   },
   {
@@ -1159,8 +1159,8 @@
   },
   {
     "check": "svm_linear analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
-    "got": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
+    "expected": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
+    "got": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
     "ok": true
   },
   {
@@ -1183,8 +1183,8 @@
   },
   {
     "check": "svm_rbf analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
-    "got": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
+    "expected": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
+    "got": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
     "ok": true
   },
   {
@@ -1207,8 +1207,8 @@
   },
   {
     "check": "decision_tree analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
-    "got": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
+    "expected": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
+    "got": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
     "ok": true
   },
   {
@@ -1231,8 +1231,8 @@
   },
   {
     "check": "cnn_custom analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
-    "got": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
+    "expected": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
+    "got": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
     "ok": true
   },
   {
@@ -1255,8 +1255,8 @@
   },
   {
     "check": "vgg16_transfer analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
-    "got": "http://localhost:5000/#/experiments/2/runs/d2f2dcfcd1e94d6eaf900cbe5cbb0d8c",
+    "expected": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
+    "got": "http://localhost:5000/#/experiments/2/runs/16a4fb5caca646f79f9ed1ea855c7768",
     "ok": true
   },
   {
@@ -1302,27 +1302,57 @@
     "ok": true
   },
   {
+    "check": "playhead spans waveform + spectrogram",
+    "expected": "280..787",
+    "got": "280..787",
+    "ok": true
+  },
+  {
+    "check": "plot column = spectrogram plot box (left)",
+    "expected": "108.6",
+    "got": "108.6",
+    "ok": true
+  },
+  {
+    "check": "plot column = spectrogram plot box (right)",
+    "expected": "896.4",
+    "got": "896.4",
+    "ok": true
+  },
+  {
+    "check": "waveform plot = playhead column",
+    "expected": "437.6..1225.4",
+    "got": "437.6..1225.4",
+    "ok": true
+  },
+  {
     "check": "audio advanced",
     "expected": "> 1 s",
-    "got": "2.33",
+    "got": "2.21",
     "ok": true
   },
   {
-    "check": "waveform playhead moved",
-    "expected": "> 44",
-    "got": "194.43",
+    "check": "playhead moved",
+    "expected": "> 0",
+    "got": "17.02",
     "ok": true
   },
   {
-    "check": "spectrogram playhead moved",
-    "expected": "> 10.08",
-    "got": "23.2",
+    "check": "playhead position = audio time",
+    "expected": "17.03",
+    "got": "17.02",
     "ok": true
   },
   {
-    "check": "light desktop grid columns",
-    "expected": "3",
-    "got": "3",
+    "check": "light desktop 5 collapsed lanes of equal height",
+    "expected": "5 equal",
+    "got": "66,66,66,66,66",
+    "ok": true
+  },
+  {
+    "check": "light desktop lanes in one column",
+    "expected": "1",
+    "got": "1",
     "ok": true
   },
   {
@@ -1333,6 +1363,18 @@
   },
   {
     "check": "light desktop Analyze overflowing elements in cards",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "light desktop Analyze expanded horizontal scroll",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "light desktop Analyze expanded overflowing elements in lanes",
     "expected": "0",
     "got": "0",
     "ok": true
@@ -1362,9 +1404,15 @@
     "ok": true
   },
   {
-    "check": "light tablet grid columns",
-    "expected": "2",
-    "got": "2",
+    "check": "light tablet 5 collapsed lanes of equal height",
+    "expected": "5 equal",
+    "got": "88,88,88,88,88",
+    "ok": true
+  },
+  {
+    "check": "light tablet lanes in one column",
+    "expected": "1",
+    "got": "1",
     "ok": true
   },
   {
@@ -1375,6 +1423,18 @@
   },
   {
     "check": "light tablet Analyze overflowing elements in cards",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "light tablet Analyze expanded horizontal scroll",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "light tablet Analyze expanded overflowing elements in lanes",
     "expected": "0",
     "got": "0",
     "ok": true
@@ -1404,7 +1464,13 @@
     "ok": true
   },
   {
-    "check": "light phone grid columns",
+    "check": "light phone 5 collapsed lanes of equal height",
+    "expected": "5 equal",
+    "got": "120,120,120,120,120",
+    "ok": true
+  },
+  {
+    "check": "light phone lanes in one column",
     "expected": "1",
     "got": "1",
     "ok": true
@@ -1417,6 +1483,18 @@
   },
   {
     "check": "light phone Analyze overflowing elements in cards",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "light phone Analyze expanded horizontal scroll",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "light phone Analyze expanded overflowing elements in lanes",
     "expected": "0",
     "got": "0",
     "ok": true
@@ -1446,9 +1524,15 @@
     "ok": true
   },
   {
-    "check": "dark desktop grid columns",
-    "expected": "3",
-    "got": "3",
+    "check": "dark desktop 5 collapsed lanes of equal height",
+    "expected": "5 equal",
+    "got": "66,66,66,66,66",
+    "ok": true
+  },
+  {
+    "check": "dark desktop lanes in one column",
+    "expected": "1",
+    "got": "1",
     "ok": true
   },
   {
@@ -1459,6 +1543,18 @@
   },
   {
     "check": "dark desktop Analyze overflowing elements in cards",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "dark desktop Analyze expanded horizontal scroll",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "dark desktop Analyze expanded overflowing elements in lanes",
     "expected": "0",
     "got": "0",
     "ok": true
@@ -1488,9 +1584,15 @@
     "ok": true
   },
   {
-    "check": "dark tablet grid columns",
-    "expected": "2",
-    "got": "2",
+    "check": "dark tablet 5 collapsed lanes of equal height",
+    "expected": "5 equal",
+    "got": "88,88,88,88,88",
+    "ok": true
+  },
+  {
+    "check": "dark tablet lanes in one column",
+    "expected": "1",
+    "got": "1",
     "ok": true
   },
   {
@@ -1501,6 +1603,18 @@
   },
   {
     "check": "dark tablet Analyze overflowing elements in cards",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "dark tablet Analyze expanded horizontal scroll",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "dark tablet Analyze expanded overflowing elements in lanes",
     "expected": "0",
     "got": "0",
     "ok": true
@@ -1530,7 +1644,13 @@
     "ok": true
   },
   {
-    "check": "dark phone grid columns",
+    "check": "dark phone 5 collapsed lanes of equal height",
+    "expected": "5 equal",
+    "got": "120,120,120,120,120",
+    "ok": true
+  },
+  {
+    "check": "dark phone lanes in one column",
     "expected": "1",
     "got": "1",
     "ok": true
@@ -1543,6 +1663,18 @@
   },
   {
     "check": "dark phone Analyze overflowing elements in cards",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "dark phone Analyze expanded horizontal scroll",
+    "expected": "0",
+    "got": "0",
+    "ok": true
+  },
+  {
+    "check": "dark phone Analyze expanded overflowing elements in lanes",
     "expected": "0",
     "got": "0",
     "ok": true
@@ -1580,7 +1712,7 @@
   {
     "check": "axe light Analyze passes",
     "expected": ">0",
-    "got": "27",
+    "got": "28",
     "ok": true
   },
   {
@@ -1592,7 +1724,7 @@
   {
     "check": "axe light Benchmark passes",
     "expected": ">0",
-    "got": "25",
+    "got": "29",
     "ok": true
   },
   {
@@ -1604,7 +1736,7 @@
   {
     "check": "axe light History passes",
     "expected": ">0",
-    "got": "21",
+    "got": "22",
     "ok": true
   },
   {
@@ -1616,13 +1748,13 @@
   {
     "check": "axe light Models passes",
     "expected": ">0",
-    "got": "21",
+    "got": "22",
     "ok": true
   },
   {
     "check": "axe light badges icon+text",
     "expected": "all",
-    "got": "10/10",
+    "got": "5/5",
     "ok": true
   },
   {
@@ -1634,7 +1766,7 @@
   {
     "check": "axe dark Analyze passes",
     "expected": ">0",
-    "got": "27",
+    "got": "28",
     "ok": true
   },
   {
@@ -1646,7 +1778,7 @@
   {
     "check": "axe dark Benchmark passes",
     "expected": ">0",
-    "got": "25",
+    "got": "29",
     "ok": true
   },
   {
@@ -1658,7 +1790,7 @@
   {
     "check": "axe dark History passes",
     "expected": ">0",
-    "got": "21",
+    "got": "22",
     "ok": true
   },
   {
@@ -1670,13 +1802,13 @@
   {
     "check": "axe dark Models passes",
     "expected": ">0",
-    "got": "21",
+    "got": "22",
     "ok": true
   },
   {
     "check": "axe dark badges icon+text",
     "expected": "all",
-    "got": "10/10",
+    "got": "5/5",
     "ok": true
   }
 ]
