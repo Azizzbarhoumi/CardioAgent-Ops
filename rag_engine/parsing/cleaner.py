@@ -1,4 +1,4 @@
-"""Text parsing and normalization for clinical guidelines."""
+"""Text parsing and normalization for clinical guidelines (table-aware)."""
 
 from __future__ import annotations
 
@@ -8,11 +8,19 @@ from rag_engine.ingestion.loader import RawDocument
 
 
 def clean_guideline_text(text: str) -> str:
-    """Normalize line breaks, collapse excess whitespace, and strip control artifacts."""
+    """Normalize line breaks and excess whitespace while preserving Markdown table rows."""
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    normalized = re.sub(r"[ \t]+", " ", normalized)
-    normalized = re.sub(r"\n{3,}", "\n\n", normalized)
-    return normalized.strip()
+    cleaned_lines: list[str] = []
+    for line in normalized.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("|") and stripped.endswith("|"):
+            # Preserve exact Markdown table row spacing structure
+            cleaned_lines.append(stripped)
+        else:
+            cleaned_lines.append(re.sub(r"[ \t]+", " ", line).rstrip())
+    joined = "\n".join(cleaned_lines)
+    joined = re.sub(r"\n{3,}", "\n\n", joined)
+    return joined.strip()
 
 
 def parse_documents(documents: list[RawDocument]) -> list[RawDocument]:
@@ -23,9 +31,9 @@ def parse_documents(documents: list[RawDocument]) -> list[RawDocument]:
         if cleaned:
             parsed.append(
                 RawDocument(
+                    text=cleaned,
                     doc_id=doc.doc_id,
                     source=doc.source,
-                    content=cleaned,
                     metadata=dict(doc.metadata),
                 )
             )

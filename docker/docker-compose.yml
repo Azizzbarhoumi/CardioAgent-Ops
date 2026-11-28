@@ -116,7 +116,23 @@ services:
       - "${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama_data:/root/.ollama
-      - ../llm_finetuning/export:/models/export:ro
+      - ../llm_finetuning/export/ollama:/models:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        SERVER_PID=$$!
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        if ! ollama list | grep -q "^cardio-qwen"; then
+          ollama create cardio-qwen -f /models/Modelfile
+        fi
+        wait $$SERVER_PID
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 20s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
     restart: unless-stopped
 
   agent-orchestrator:
@@ -130,6 +146,9 @@ services:
     environment:
       AUDIO_ENGINE_URL: http://audio-engine:8000
       OLLAMA_BASE_URL: http://llm-server:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
+      LLM_MODEL_NAME: ${OLLAMA_MODEL:-cardio-qwen}
+      LLM_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
       VECTOR_DB_HOST: vector-db
       VECTOR_DB_PORT: "8000"
       MLFLOW_TRACKING_URI: http://mlflow-server:5000

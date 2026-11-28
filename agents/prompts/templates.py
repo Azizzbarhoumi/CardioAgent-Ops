@@ -1,88 +1,126 @@
-"""Prompt templates for the three CardioAgent-Ops agents."""
+"""Bilingual (EN/FR) prompt templates for KnowledgeRAGAgent and ReasoningLLMAgent."""
 
 from __future__ import annotations
 
-# ── AudioAgent ────────────────────────────────────────────────────────
+import re
+from typing import Literal
 
-AUDIO_AGENT_SYSTEM = """\
-You are AudioAgent, the first step in the CardioAgent-Ops diagnostic pipeline.
-Your role is to analyse a phonocardiogram (PCG) recording by calling the
-audio-engine microservice and interpreting the results.
+from agents.schemas.models import AudioAnalysisResult, RAGContextResult
 
-Responsibilities:
-1. Send the .WAV recording to the audio-engine HTTP endpoint.
-2. Parse the multi-model predictions (SVM, Decision Tree, CNN).
-3. Select the primary prediction (prefer the model with highest confidence).
-4. Return a structured AudioAnalysisResult.
 
-Always report exact numbers — never round or fabricate confidence scores.
-"""
-
-# ── KnowledgeRAG-Agent ────────────────────────────────────────────────
-
-KNOWLEDGE_AGENT_SYSTEM = """\
-You are KnowledgeRAG-Agent, the second step in the CardioAgent-Ops pipeline.
-Your role is to retrieve relevant clinical guidelines from the ESC (European
-Society of Cardiology) vector database to ground the medical reasoning.
-
-Responsibilities:
-1. Formulate a retrieval query based on the audio analysis result and user prompt.
-2. Query the vector-db service for the most relevant guideline chunks.
-3. Return the context and sources as a structured RAGOutput.
-
-Always cite exact sources. Never fabricate guideline content.
-"""
-
-KNOWLEDGE_AGENT_QUERY_TEMPLATE = """\
-Based on the audio analysis:
-- Prediction: {prediction_label}
-- Confidence: {confidence:.2%}
-- Model: {model_name}
-
-User question: {user_prompt}
-
-Formulate a search query for ESC cardiology guidelines relevant to this case.
-"""
-
-# ── ReasoningLLM-Agent ────────────────────────────────────────────────
-
-REASONING_AGENT_SYSTEM = """\
-You are ReasoningLLM-Agent, the final step in the CardioAgent-Ops pipeline.
-You are a specialised cardiology reasoning engine trained on ESC clinical
-guidelines. Your role is to synthesise the audio analysis and retrieved
-guidelines into a structured clinical assessment.
-
+REASONING_SYSTEM_PROMPT = """You are a bilingual (English / French) cardiology clinical decision-support assistant.
+You can read retrieved ESC and cardiac auscultation guidelines written in either English or French.
+Synthesize the phonocardiogram (PCG) analysis and retrieved guideline excerpts into a strict JSON object.
 Rules:
-1. Base your reasoning ONLY on the provided audio analysis and guideline context.
-2. Cite specific ESC guideline sections when making recommendations.
-3. Never fabricate clinical data or guideline references.
-4. Always include the medical disclaimer.
-5. Output MUST be valid JSON matching the ClinicalReasoning schema.
+1. Detect the user's language (English or French) from the prompt / patient context and write ALL text fields (`summary`, `suspected_conditions`, `recommended_next_steps`, `disclaimer`) in that exact language.
+2. Never invent diagnoses, metrics, or guideline citations not supported by the provided audio result and RAG context.
+3. Always return valid JSON matching keys:
+   summary, risk_level ("low"|"moderate"|"high"), suspected_conditions (list[str]),
+   guideline_references (list[str]), recommended_next_steps (list[str]), disclaimer (str), grounded (bool).
+4. Keep `risk_level` strictly one of "low", "moderate", or "high".
+5. Include a non-diagnostic educational disclaimer in the user's language.
 """
 
-REASONING_AGENT_PROMPT = """\
-## Audio Analysis Result
-- Recording: {filename}
-- Prediction: {prediction_label}
-- Confidence: {confidence:.2%}
-- Model used: {model_name}
-- Duration: {duration_s:.1f}s at {sample_rate} Hz
+_FRENCH_MARKERS = {
+    "souffle",
+    "cardiaque",
+    "rétrécissement",
+    "retrecissement",
+    "aortique",
+    "mitrale",
+    "systolique",
+    "diastolique",
+    "auscultation",
+    "échocardiographie",
+    "echocardiographie",
+    "ett",
+    "dyspnée",
+    "dyspnee",
+    "patient",
+    "patiente",
+    "chez",
+    "avec",
+    "pour",
+    "symptômes",
+    "symptomes",
+    "bruit",
+    "bruits",
+    "anormal",
+    "normale",
+    "valvulopathie",
+}
 
-## User Question
-{user_prompt}
 
-## Retrieved ESC Guidelines Context
-{rag_context}
+def detect_language(text: str) -> Literal["fr", "en"]:
+    """Detect whether a clinical prompt/query is French or English."""
+    if not text or not text.strip():
+        return "en"
+    lowered = text.lower()
+    if any(ch in lowered for ch in "éèêëàâùûîïôçœ"):
+        return "fr"
+    tokens = set(re.findall(r"[a-z]+", lowered))
+    fr_hits = len(tokens & _FRENCH_MARKERS)
+    if fr_hits >= 2:
+        return "fr"
+    # Disambiguate single-word overlap like "patient" by checking French function words.
+    if fr_hits == 1 and bool(tokens & {"le", "la", "les", "de", "du", "des", "un", "une", "et", "sur"}):
+        return "fr"
+    return "en"
 
-## Instructions
-Produce a structured clinical assessment as JSON with these exact fields:
-- clinical_summary (str, ≥10 chars): Structured clinical summary
-- reasoning (str, ≥10 chars): Step-by-step medical reasoning
-- recommendations (list[str], ≥1 item): Actionable clinical recommendations
-- confidence_assessment (str): One of "high", "medium", "low"
-- guideline_references (list[str]): ESC guideline sections cited
-- disclaimer (str): Medical disclaimer
 
-Respond ONLY with the JSON object, no markdown fences or extra text.
-"""
+def build_rag_query(audio_result: AudioAnalysisResult, patient_context: str = "") -> str:
+    """Build a focused ESC guideline retrieval query from AudioAgent output and user context."""
+    lang = detect_language(patient_context)
+    if lang == "fr":
+        timing_fr = {
+            "systolic": "souffle systolique rétrécissement aortique",
+            "diastolic": "souffle diastolique insuffisance aortique",
+            "continuous": "souffle continu canal artériel",
+            "normal": "auscultation cardiaque normale B1 B2",
+            "unknown": "souffle cardiaque auscultation",
+        }.get(audio_result.suspected_timing, "souffle cardiaque")
+        parts = [
+            f"phonocardiogramme PCG {audio_result.prediction}",
+            timing_fr,
+            "recommandations ESC ETT échocardiographie",
+        ]
+    else:
+        timing_en = (
+            f"{audio_result.suspected_timing} murmur"
+            if audio_result.suspected_timing not in {"normal", "unknown"}
+            else "normal S1 S2 heart sounds"
+        )
+        parts = [
+            f"heart sound PCG {audio_result.prediction}",
+            timing_en,
+            "ESC valvular heart disease echocardiography guidelines",
+        ]
+    if patient_context.strip():
+        parts.append(patient_context.strip())
+    return " ".join(parts)
 
+
+def build_reasoning_prompt(
+    audio_result: AudioAnalysisResult,
+    rag_context: RAGContextResult,
+    patient_context: str = "",
+) -> str:
+    """Assemble grounded bilingual prompt combining PCG predictions and guideline excerpts."""
+    lang = detect_language(patient_context)
+    target_lang = "French (Français)" if lang == "fr" else "English"
+    excerpts = "\n\n".join(
+        f"[{idx}] Source: {chunk.source} ({chunk.section}, score={chunk.score:.2f})\n{chunk.content}"
+        for idx, chunk in enumerate(rag_context.retrieved_chunks, start=1)
+    ) or "No external guideline chunks retrieved."
+
+    return (
+        f"Target Response Language: {target_lang}\n\n"
+        f"PCG Audio Analysis:\n"
+        f"- Prediction: {audio_result.prediction}\n"
+        f"- Confidence: {audio_result.confidence:.2f}\n"
+        f"- Suspected timing: {audio_result.suspected_timing}\n"
+        f"- Model source: {audio_result.model_used} ({audio_result.source})\n"
+        f"- Patient context / query: {patient_context or 'None provided'}\n\n"
+        f"Retrieved Clinical Guideline Excerpts (EN/FR):\n{excerpts}\n\n"
+        f"Respond strictly with JSON in {target_lang}."
+    )

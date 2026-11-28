@@ -1,227 +1,135 @@
-"""Unit tests for the RAG engine — chunking, embedding, and retrieval.
-
-All Qdrant and Sentence-Transformer calls are mocked for fast CI execution.
-"""
+"""Unit tests for the RAG engine (pymupdf4llm tables, table-safe chunking, figure fallback, bilingual retrieval)."""
 
 from __future__ import annotations
 
-import numpy as np
+import os
+from pathlib import Path
+
+import httpx
 import pytest
 
-from rag_engine.chunking.chunker import Chunk, chunk_document, chunk_documents
-from rag_engine.ingestion.loader import Document
+os.environ.setdefault("RAG_FORCE_HASH_EMBEDDINGS", "true")
+os.environ.setdefault("QDRANT_IN_MEMORY", "true")
+
+from rag_engine.chunking.chunker import chunk_documents
+from rag_engine.chunking.splitter import chunk_text
+from rag_engine.configs.settings import DEFAULT_GUIDELINES_DIR, DEFAULT_MULTILINGUAL_MODEL, RAGConfig, rag_settings
+from rag_engine.ingestion.loader import Document, load_documents
+from rag_engine.parsing.cleaner import clean_guideline_text
+from rag_engine.parsing.figure_parser import figures_by_page_markdown, parse_pdf_figures
+from rag_engine.parsing.pdf_parser import parse_pdf_to_markdown
+from rag_engine.pipeline.rag_pipeline import RAGPipeline
+from rag_engine.vector_store.qdrant_store import QdrantStore
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# 1. Document Loading Tests
-# ═══════════════════════════════════════════════════════════════════════
+def test_default_embedding_model_is_multilingual():
+    cfg = RAGConfig()
+    assert cfg.embedding_model_name == "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    assert rag_settings.embedding_model == DEFAULT_MULTILINGUAL_MODEL
 
 
-class TestDocumentLoader:
-    """Test document loading from filesystem."""
-
-    def test_load_documents_from_missing_dir(self, tmp_path):
-        from rag_engine.ingestion.loader import load_documents
-
-        with pytest.raises(FileNotFoundError):
-            load_documents(tmp_path / "nonexistent")
-
-    def test_load_documents_finds_txt(self, tmp_path):
-        from rag_engine.ingestion.loader import load_documents
-
-        (tmp_path / "guide.txt").write_text("ESC guideline content.", encoding="utf-8")
-        docs = load_documents(tmp_path)
-        assert len(docs) == 1
-        assert docs[0].source == "guide.txt"
-        assert "ESC" in docs[0].text
-
-    def test_load_documents_skips_empty(self, tmp_path):
-        from rag_engine.ingestion.loader import load_documents
-
-        (tmp_path / "empty.txt").write_text("", encoding="utf-8")
-        docs = load_documents(tmp_path)
-        assert len(docs) == 0
+def test_clean_guideline_text_preserves_markdown_tables():
+    raw = "Intro   text.\r\n\r\n| Class | Level | Recommendation |\n| --- | --- | --- |\n| Class I | Level B | Perform TTE |\n\nFooter."
+    cleaned = clean_guideline_text(raw)
+    assert "| Class | Level | Recommendation |" in cleaned
+    assert "| Class I | Level B | Perform TTE |" in cleaned
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# 2. Chunking Tests
-# ═══════════════════════════════════════════════════════════════════════
+def test_table_safe_chunking_keeps_markdown_table_intact():
+    prose_before = " ".join(f"Clinical sentence {i}." for i in range(25))
+    table = (
+        "| Recommendation | Class | Level |\n"
+        "| --- | --- | --- |\n"
+        "| Transthoracic echocardiography for severe AS | I | B |\n"
+        "| Surgical AVR in symptomatic severe AS | I | B |\n"
+        "| Heart Team evaluation for TAVI vs SAVR | I | C |"
+    )
+    prose_after = " ".join(f"Follow-up note {i}." for i in range(25))
+    full_text = f"{prose_before}\n\n{table}\n\n{prose_after}"
+
+    chunks = chunk_text(full_text, chunk_size=260, chunk_overlap=40)
+    assert len(chunks) >= 3
+    table_chunks = [c for c in chunks if "| Recommendation | Class | Level |" in c]
+    assert len(table_chunks) == 1
+    # Every single row of the table must stay together in that chunk
+    assert table in table_chunks[0]
 
 
-class TestChunker:
-    """Test recursive text chunker."""
-
-    def test_short_document_produces_single_chunk(self):
-        doc = Document(text="Short text.", source="test.txt")
-        chunks = chunk_document(doc, chunk_size=100, chunk_overlap=10)
-        assert len(chunks) == 1
-        assert chunks[0].text == "Short text."
-        assert chunks[0].source == "test.txt"
-        assert chunks[0].chunk_index == 0
-
-    def test_long_document_produces_multiple_chunks(self):
-        long_text = "ESC guideline section. " * 100  # ~2300 chars
-        doc = Document(text=long_text, source="esc.txt")
-        chunks = chunk_document(doc, chunk_size=200, chunk_overlap=0)
-        assert len(chunks) > 1
-        # All chunks should be <= chunk_size (possibly slightly over due to separator logic)
-        for chunk in chunks:
-            assert len(chunk.text) <= 250  # allow small tolerance
-
-    def test_overlap_produces_overlapping_text(self):
-        text = "A" * 100 + " " + "B" * 100 + " " + "C" * 100
-        doc = Document(text=text, source="test.txt")
-        chunks = chunk_document(doc, chunk_size=120, chunk_overlap=20)
-        # With overlap, second chunk should contain end of first
-        if len(chunks) > 1:
-            # Overlap means the start of chunk 1 should reference end of chunk 0
-            assert len(chunks[1].text) > 0
-
-    def test_empty_document_returns_no_chunks(self):
-        doc = Document(text="", source="empty.txt")
-        chunks = chunk_document(doc, chunk_size=100, chunk_overlap=10)
-        assert len(chunks) == 0
-
-    def test_chunk_overlap_must_be_less_than_size(self):
-        doc = Document(text="Some text.", source="test.txt")
-        with pytest.raises(ValueError, match="chunk_overlap"):
-            chunk_document(doc, chunk_size=10, chunk_overlap=20)
-
-    def test_chunk_documents_processes_multiple(self):
-        docs = [
-            Document(text="First document content.", source="doc1.txt"),
-            Document(text="Second document content.", source="doc2.txt"),
-        ]
-        chunks = chunk_documents(docs, chunk_size=100, chunk_overlap=0)
-        assert len(chunks) == 2
-        sources = {c.source for c in chunks}
-        assert sources == {"doc1.txt", "doc2.txt"}
+def test_load_guidelines_falls_back_to_builtin_esc(tmp_path: Path):
+    docs = load_documents(tmp_path)
+    assert len(docs) >= 3
+    assert any("systolic" in d.text.lower() for d in docs)
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# 3. Embedder Tests (Mocked)
-# ═══════════════════════════════════════════════════════════════════════
+def test_load_real_esc_pdfs_preserves_tables_and_utf8_accents():
+    assert DEFAULT_GUIDELINES_DIR.is_dir()
+    pdf_2022 = DEFAULT_GUIDELINES_DIR / "ESC 2022.pdf"
+    pdf_2025 = DEFAULT_GUIDELINES_DIR / "ESC 2025.pdf"
+    assert pdf_2022.is_file()
+    assert pdf_2025.is_file()
+
+    docs = load_documents(DEFAULT_GUIDELINES_DIR)
+    sources = {doc.source for doc in docs}
+    assert {"ESC 2022.pdf", "ESC 2025.pdf"}.issubset(sources)
+
+    text_by_source = {doc.source: doc.text for doc in docs}
+    assert "é" in text_by_source["ESC 2022.pdf"]
+    # ESC 2025 guidelines contain Markdown tables extracted by pymupdf4llm
+    assert "|" in text_by_source["ESC 2025.pdf"]
 
 
-class TestEmbedder:
-    """Test embedding wrapper with a mocked Sentence-Transformers model."""
+def test_figure_parser_fallback_when_vlm_disabled_or_offline(monkeypatch: pytest.MonkeyPatch):
+    pdf_2025 = DEFAULT_GUIDELINES_DIR / "ESC 2025.pdf"
+    assert pdf_2025.is_file()
 
-    def test_embed_returns_correct_shape(self):
-        from unittest.mock import MagicMock, patch
+    # 1. Disabled VLM parsing -> returns caption-only ExtractedFigure entries cleanly
+    monkeypatch.setenv("ENABLE_VLM_PARSING", "false")
+    figs = parse_pdf_figures(pdf_2025, enable_vlm=False, max_figures=3)
+    assert len(figs) >= 1
+    assert figs[0].vlm_markdown is None
+    assert "Figure" in figs[0].to_markdown()
 
-        from rag_engine.embeddings.embedder import Embedder
+    # 2. Enabled VLM parsing with unreachable Ollama -> falls back gracefully without raising
+    def fail_post(*args, **kwargs):
+        raise httpx.ConnectError("Ollama offline")
 
-        embedder = Embedder.__new__(Embedder)
-        embedder._model_name = "test-model"
+    monkeypatch.setattr("rag_engine.parsing.figure_parser.httpx.Client.post", fail_post)
+    figs_offline = parse_pdf_figures(
+        pdf_2025,
+        enable_vlm=True,
+        ollama_base_url="http://127.0.0.1:59998",
+        max_figures=2,
+    )
+    assert len(figs_offline) >= 1
+    assert figs_offline[0].vlm_markdown is None
+    assert figs_offline[0].caption
 
-        mock_model = MagicMock()
-        mock_model.encode.return_value = np.random.randn(3, 384).astype(np.float32)
-        mock_model.get_sentence_embedding_dimension.return_value = 384
-        embedder._model = mock_model
-
-        result = embedder.embed(["text1", "text2", "text3"])
-        assert result.shape == (3, 384)
-        assert result.dtype == np.float32
-
-    def test_embed_empty_list_returns_empty(self):
-        from rag_engine.embeddings.embedder import Embedder
-
-        embedder = Embedder.__new__(Embedder)
-        embedder._model_name = "test-model"
-        embedder._model = None
-
-        result = embedder.embed([])
-        assert result.shape[0] == 0
-
-    def test_embed_query_returns_1d(self):
-        from unittest.mock import MagicMock
-
-        from rag_engine.embeddings.embedder import Embedder
-
-        embedder = Embedder.__new__(Embedder)
-        embedder._model_name = "test-model"
-
-        mock_model = MagicMock()
-        mock_model.encode.return_value = np.random.randn(1, 384).astype(np.float32)
-        mock_model.get_sentence_embedding_dimension.return_value = 384
-        embedder._model = mock_model
-
-        result = embedder.embed_query("test query")
-        assert result.ndim == 1
-        assert result.shape == (384,)
+    # 3. Page markdown helper returns valid Markdown blocks
+    by_page = figures_by_page_markdown(pdf_2025, enable_vlm=False)
+    assert len(by_page) >= 1
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# 4. Retriever Tests (Mocked Qdrant)
-# ═══════════════════════════════════════════════════════════════════════
+def test_chunk_documents_preserves_metadata():
+    docs = [Document(text="A" * 600, source="esc.md", doc_id="doc1", metadata={"topic": "systolic"})]
+    chunks = chunk_documents(docs, chunk_size=250, chunk_overlap=50)
+    assert len(chunks) >= 3
+    assert chunks[0].source == "esc.md"
+    assert chunks[0].metadata["topic"] == "systolic"
 
 
-class TestRetriever:
-    """Test the retriever with mocked vector store and embedder."""
+def test_rag_pipeline_real_pdfs_english_and_french_queries():
+    store = QdrantStore(host=":memory:", collection_name="test_real_pdfs_bilingual")
+    pipeline = RAGPipeline(guidelines_dir=DEFAULT_GUIDELINES_DIR, store=store)
+    count = pipeline.index_guidelines(recreate_collection=True)
+    assert count >= 20
 
-    def test_retrieve_returns_results(self):
-        from unittest.mock import MagicMock
+    en_results = pipeline.query("systolic murmur aortic stenosis echocardiography")
+    assert len(en_results) == 3
+    assert all(0.0 <= item.score <= 1.0 for item in en_results)
+    assert {item.source for item in en_results} & {"ESC 2022.pdf", "ESC 2025.pdf"}
 
-        from rag_engine.retrieval.retriever import Retriever
-
-        mock_embedder = MagicMock()
-        mock_embedder.embed_query.return_value = np.random.randn(384).astype(np.float32)
-
-        mock_store = MagicMock()
-        mock_store.search.return_value = [
-            {
-                "id": "abc-123",
-                "score": 0.91,
-                "text": "ESC recommends echocardiography.",
-                "source": "esc_2021.pdf",
-                "chunk_index": 5,
-                "metadata": {},
-            },
-        ]
-
-        retriever = Retriever(store=mock_store, embedder=mock_embedder)
-        results = retriever.retrieve("aortic stenosis")
-        assert len(results) == 1
-        assert results[0].score == 0.91
-        assert "echocardiography" in results[0].text
-
-    def test_retrieve_as_context_formats_string(self):
-        from unittest.mock import MagicMock
-
-        from rag_engine.retrieval.retriever import Retriever
-
-        mock_embedder = MagicMock()
-        mock_embedder.embed_query.return_value = np.random.randn(384).astype(np.float32)
-
-        mock_store = MagicMock()
-        mock_store.search.return_value = [
-            {
-                "id": "abc-123",
-                "score": 0.88,
-                "text": "Guideline chunk here.",
-                "source": "guidelines.md",
-                "chunk_index": 0,
-                "metadata": None,
-            },
-        ]
-
-        retriever = Retriever(store=mock_store, embedder=mock_embedder)
-        context = retriever.retrieve_as_context("heart failure")
-        assert "Guideline chunk here." in context
-        assert "Score: 0.88" in context
-
-    def test_retrieve_empty_returns_fallback(self):
-        from unittest.mock import MagicMock
-
-        from rag_engine.retrieval.retriever import Retriever
-
-        mock_embedder = MagicMock()
-        mock_embedder.embed_query.return_value = np.random.randn(384).astype(np.float32)
-
-        mock_store = MagicMock()
-        mock_store.search.return_value = []
-
-        retriever = Retriever(store=mock_store, embedder=mock_embedder)
-        context = retriever.retrieve_as_context("rare condition")
-        assert "No relevant guidelines" in context
-
+    fr_results = pipeline.query("souffle cardiaque rétrécissement aortique ETT")
+    assert len(fr_results) == 3
+    assert all(0.0 <= item.score <= 1.0 for item in fr_results)
+    fr_text = " ".join(item.text.lower() for item in fr_results)
+    assert any(term in fr_text for term in ("aorti", "ett", "valve", "valvul", "systol"))

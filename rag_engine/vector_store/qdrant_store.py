@@ -40,7 +40,10 @@ class QdrantStore:
     @property
     def client(self) -> QdrantClient:
         if self._client is None:
-            self._client = QdrantClient(host=self._host, port=self._port)
+            if self._host == ":memory:" or rag_settings.qdrant_in_memory:
+                self._client = QdrantClient(":memory:")
+            else:
+                self._client = QdrantClient(host=self._host, port=self._port)
         return self._client
 
     # ── Collection management ──────────────────────────────────────────

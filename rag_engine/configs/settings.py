@@ -1,46 +1,49 @@
-"""RAG pipeline configuration settings."""
+"""Configuration settings for the RAG pipeline."""
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
 from pathlib import Path
 
+from pydantic import BaseModel, Field
 
-@dataclass(frozen=True)
-class RAGSettings:
-    """Central configuration for the RAG pipeline.
 
-    All values can be overridden via environment variables.
-    """
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_GUIDELINES_DIR = PROJECT_ROOT / "Data" / "external" / "esc_guidelines"
+DEFAULT_PERSIST_DIR = PROJECT_ROOT / "rag_engine" / ".chroma_db"
+DEFAULT_MULTILINGUAL_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
-    # ── Chunking ──
-    chunk_size: int = int(os.getenv("RAG_CHUNK_SIZE", "512"))
-    chunk_overlap: int = int(os.getenv("RAG_CHUNK_OVERLAP", "64"))
 
-    # ── Embedding model ──
-    embedding_model_name: str = os.getenv(
-        "RAG_EMBEDDING_MODEL", "all-MiniLM-L6-v2"
+class RAGConfig(BaseModel):
+    """Configuration for guideline ingestion, chunking, embedding, and retrieval."""
+
+    guidelines_dir: Path = Field(default=DEFAULT_GUIDELINES_DIR)
+    persist_dir: Path = Field(default=DEFAULT_PERSIST_DIR)
+    collection_name: str = Field(default="esc_cardio_guidelines")
+    qdrant_host: str = Field(default_factory=lambda: os.getenv("QDRANT_HOST", "localhost"))
+    qdrant_port: int = Field(default_factory=lambda: int(os.getenv("QDRANT_PORT", "6333")))
+    qdrant_collection: str = Field(default_factory=lambda: os.getenv("QDRANT_COLLECTION", "esc_cardio_guidelines"))
+    qdrant_in_memory: bool = Field(
+        default_factory=lambda: os.getenv("QDRANT_IN_MEMORY", "false").lower() in {"1", "true", "yes"}
     )
-    embedding_dimension: int = int(os.getenv("RAG_EMBEDDING_DIM", "384"))
-
-    # ── Qdrant ──
-    qdrant_host: str = os.getenv("QDRANT_HOST", "localhost")
-    qdrant_port: int = int(os.getenv("QDRANT_PORT", "6333"))
-    qdrant_collection: str = os.getenv("QDRANT_COLLECTION", "esc_guidelines")
-
-    # ── Retrieval ──
-    top_k: int = int(os.getenv("RAG_TOP_K", "5"))
-    score_threshold: float = float(os.getenv("RAG_SCORE_THRESHOLD", "0.35"))
-
-    # ── Document source ──
-    guidelines_dir: Path = Path(
-        os.getenv(
-            "ESC_GUIDELINES_DIR",
-            str(Path(__file__).resolve().parents[2] / "Data" / "external" / "esc_guidelines"),
-        )
+    embedding_model_name: str = Field(
+        default_factory=lambda: os.getenv("RAG_EMBEDDING_MODEL", DEFAULT_MULTILINGUAL_MODEL)
+    )
+    embedding_model: str = Field(
+        default_factory=lambda: os.getenv("RAG_EMBEDDING_MODEL", DEFAULT_MULTILINGUAL_MODEL)
+    )
+    chunk_size: int = Field(default=500, ge=100, le=4000)
+    chunk_overlap: int = Field(default=80, ge=0, le=1000)
+    top_k: int = Field(default=3, ge=1, le=20)
+    score_threshold: float = Field(default=0.0, ge=0.0, le=1.0)
+    use_ephemeral_store: bool = Field(
+        default_factory=lambda: os.getenv("RAG_EPHEMERAL_STORE", "true").lower() in {"1", "true", "yes"}
+    )
+    vector_db_host: str | None = Field(default_factory=lambda: os.getenv("VECTOR_DB_HOST") or None)
+    vector_db_port: int = Field(default_factory=lambda: int(os.getenv("VECTOR_DB_PORT", "8002")))
+    allow_offline_embeddings: bool = Field(
+        default_factory=lambda: os.getenv("RAG_OFFLINE_EMBEDDINGS", "true").lower() in {"1", "true", "yes"}
     )
 
 
-rag_settings = RAGSettings()
-
+rag_settings = RAGConfig()
