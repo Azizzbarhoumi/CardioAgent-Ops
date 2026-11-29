@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,6 +10,18 @@ from rag_engine.configs.settings import rag_settings
 from rag_engine.embeddings.embedder import Embedder
 from rag_engine.vector_store.factory import make_vector_store
 from rag_engine.vector_store.qdrant_store import QdrantStore  # type hints; alternative backend
+
+
+_DOI = re.compile(r"doi\.org|https?://|\bdoi:", re.I)
+_CITATION = re.compile(r"(?:^|\s)\d{1,4}\.\s+[A-Z][A-Za-z'\-]+\s+[A-Z]{1,3}[,.]")
+_YEAR_VOL = re.compile(r"\b(?:19|20)\d{2}\s*;\s*\**\d+")
+
+
+def is_bibliography(text: str) -> bool:
+    """True for reference-list chunks (citations, DOIs), which carry no recommendation text."""
+    signals = len(_DOI.findall(text)) + len(_CITATION.findall(text)) + len(_YEAR_VOL.findall(text))
+    words = max(len(text.split()), 1)
+    return signals >= 3 or (signals >= 2 and words < 120)
 
 
 @dataclass(frozen=True)
@@ -50,9 +63,11 @@ class Retriever:
         query_vector = self._embedder.embed_query(query).tolist()
         hits = self._store.search(
             query_vector=query_vector,
-            top_k=self._top_k,
+            # over-fetch, then drop bibliography chunks so top_k real passages remain
+            top_k=self._top_k * 4,
             score_threshold=self._score_threshold,
         )
+        hits = [h for h in hits if not is_bibliography(h["text"])][: self._top_k]
         return [
             RetrievalResult(
                 text=hit["text"],

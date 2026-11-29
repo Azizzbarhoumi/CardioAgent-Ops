@@ -5,6 +5,7 @@ import { I18nProvider, useI18n } from './i18n';
 import { baseName, download, toCsv, toJson } from './lib/export';
 import { Rail } from './monitor/Upload';
 import { ModelLanes, SkeletonLanes } from './monitor/Results';
+import { ExplainPanel } from './monitor/Explain';
 import { IdleDeck, TraceDeck } from './monitor/Signal';
 import { BenchmarkView } from './monitor/Benchmark';
 import { Header, HistoryView, ModelsView, PrintHeader, PrintLinks, type Tab } from './monitor/Pages';
@@ -86,6 +87,7 @@ function Lab() {
           {analysis.warning && <div className="alert warning">{analysis.warning}</div>}
           <TraceDeck analysis={analysis} time={player.time} onSeek={player.url ? player.seek : undefined} />
           <ModelLanes results={analysis.results} analysisUrl={analysis.mlflow_run_url} />
+          {file && <ExplainPanel file={file} />}
           <PrintLinks analysis={analysis} />
         </> : <div className="state">
           <p className="empty-line">{t('empty')}</p>
