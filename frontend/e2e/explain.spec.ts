@@ -30,5 +30,13 @@ test('explain panel: real LLM answer with ESC sources, no template fallback', as
   const sources = panel.getByTestId('explain-sources').locator('li');
   expect(await sources.count()).toBeGreaterThan(0);
   for (const text of await sources.allInnerTexts()) expect(text).not.toMatch(/doi\.org/i);
+  // The report is built on the ONNX best model and keeps the 5 models as context.
+  await expect(panel.getByTestId('explain-best')).toContainText('SVM (RBF)');
+  await expect(panel.getByTestId('explain-best')).toContainText('ONNX');
+  await expect(panel.getByTestId('explain-votes')).toContainText('of 5');
+  const dl = page.waitForEvent('download');
+  await panel.getByTestId('explain-download').click();
+  const md = await (await dl).path().then(p => import('node:fs').then(fs => fs.readFileSync(p!, 'utf-8')));
+  for (const s of ['Best model (ONNX)', '## All 5 models', '## LLM explanation', '## ESC guideline passages']) expect(md).toContain(s);
   await panel.screenshot({ path: resolve(figDir, 'explain_panel_light_desktop.png') });
 });

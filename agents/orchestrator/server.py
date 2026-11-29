@@ -57,8 +57,14 @@ async def handle_run_pipeline(
 
         rag_sources_raw = result.get("rag_sources", [])
         rag_sources = [RAGSource(**s) for s in rag_sources_raw] if rag_sources_raw else []
+        # KnowledgeRAGAgent returns rag_context as a dict when audio_result is in the state (its CardioAgentState
+        # contract); the API field is the formatted text, so rebuild it from the chunks in that case.
+        context = result.get("rag_context", "")
+        if not isinstance(context, str):
+            chunks = (result.get("rag_context_obj") or context or {}).get("retrieved_chunks", [])
+            context = "\n\n---\n\n".join(f"[Source: {c.get('source')} | Score: {c.get('score', 0):.3f}]\n{c.get('content', '')}" for c in chunks)
         rag_output = RAGOutput(
-            context=result.get("rag_context", ""),
+            context=context,
             sources=rag_sources,
             num_sources=len(rag_sources),
         )
@@ -75,6 +81,8 @@ async def handle_run_pipeline(
             audio_result=audio_result,
             rag_output=rag_output,
             clinical_reasoning=clinical,
+            best_model=result.get("best_model") or None,
+            all_models=result.get("all_models") or [],
             errors=result.get("errors", []),
         )
     except Exception as exc:

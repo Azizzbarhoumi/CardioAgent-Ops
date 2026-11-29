@@ -113,6 +113,27 @@ def build_reasoning_prompt(
         for idx, chunk in enumerate(rag_context.retrieved_chunks, start=1)
     ) or "No external guideline chunks retrieved."
 
+    details = audio_result.raw_details or {}
+    best = details.get("best_model") or {}
+    lines = []
+    if best:
+        cv = best.get("cv_test_metrics") or {}
+        cv_txt = ", ".join(f"{k}={v:.3f}" for k, v in cv.items() if isinstance(v, (int, float)))
+        lines.append(
+            f"- Best model (selected by cross-validation, run with ONNX Runtime): {best.get('model_name')} -> "
+            f"{best.get('prediction_label')} (decision score {best.get('score', 0):.3f}, threshold {best.get('threshold')}, "
+            f"rule {best.get('label_rule')})"
+        )
+        if cv_txt:
+            lines.append(f"- Best model cross-validated test metrics: {cv_txt}")
+    others = details.get("all_models") or []
+    if others:
+        lines.append(f"- All {len(others)} independent models: " + "; ".join(
+            f"{m.get('model_name')}={m.get('prediction_label')}" for m in others))
+        lines.append(f"- Models voting abnormal: {details.get('abnormal_votes', '?')}/{len(others)} (context only; "
+                     "the best model's prediction is the one to explain)")
+    model_block = ("\n".join(lines) + "\n") if lines else ""
+
     return (
         f"Target Response Language: {target_lang}\n\n"
         f"PCG Audio Analysis:\n"
@@ -120,6 +141,7 @@ def build_reasoning_prompt(
         f"- Confidence: {audio_result.confidence:.2f}\n"
         f"- Suspected timing: {audio_result.suspected_timing}\n"
         f"- Model source: {audio_result.model_used} ({audio_result.source})\n"
+        f"{model_block}"
         f"- Patient context / query: {patient_context or 'None provided'}\n\n"
         f"Retrieved Clinical Guideline Excerpts (EN/FR):\n{excerpts}\n\n"
         f"Respond strictly with JSON in {target_lang}."

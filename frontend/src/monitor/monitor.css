@@ -441,3 +441,7 @@ table.data.heat{width:auto;min-width:min(100%,30rem)}
 .explain-sources p{font-size:var(--fs-12);color:var(--ink-soft);overflow-wrap:anywhere}
 .explain-disc{margin:0;font-size:var(--fs-11)}
 @media (max-width:640px){.explain{padding:14px}.explain-ask{flex-wrap:wrap}.explain-ask .btn{width:100%}.src-head{flex-direction:column;gap:2px}}
+.explain-block.best{padding:12px 14px;border:1px solid var(--rule-strong);border-radius:var(--r-2);background:var(--paper)}
+.best-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:var(--fs-14)}
+.best-cv,.best-votes{margin:6px 0 0!important;font-size:var(--fs-12)!important;color:var(--ink-soft)!important}
+.explain-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}

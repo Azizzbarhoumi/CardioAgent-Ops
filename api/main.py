@@ -9,10 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.core.settings import settings
 from api.routers.analysis import router
+from api.routers.onnx import router as onnx_router
 from api.routers.samples import router as samples_router
 from api.services.benchmark import BenchmarkService
 from api.services.mlflow_logging import InferenceLogger
 from audio_engine.inference.model_registry import ModelRegistry
+from audio_engine.inference.onnx_model import OnnxBestModel
 
 
 def create_app(registry: ModelRegistry | None = None, inference_logger: InferenceLogger | None = None, app_settings=settings, benchmark: BenchmarkService | None = None) -> FastAPI:
@@ -23,6 +25,7 @@ def create_app(registry: ModelRegistry | None = None, inference_logger: Inferenc
     async def lifespan(app: FastAPI):
         if not model_registry.all_loaded:
             model_registry.load_all()
+        app.state.onnx_model.load()
         yield
 
     app = FastAPI(
@@ -32,6 +35,7 @@ def create_app(registry: ModelRegistry | None = None, inference_logger: Inferenc
         lifespan=lifespan,
     )
     app.state.registry = model_registry
+    app.state.onnx_model = OnnxBestModel()
     app.state.inference_logger = logger
     app.state.settings = app_settings
     app.state.benchmark = benchmark or BenchmarkService(app_settings.mlflow_tracking_uri)
@@ -44,6 +48,7 @@ def create_app(registry: ModelRegistry | None = None, inference_logger: Inferenc
     )
     app.include_router(router)
     app.include_router(samples_router)
+    app.include_router(onnx_router)
     return app
 
 
