@@ -1,3 +1,7 @@
 # Shell scripts run inside Linux containers: always LF, even on Windows checkouts
 # (core.autocrlf=true turned them into CRLF and nginx could not run 40-runtime-config.sh).
 *.sh text eol=lf
+
+# Binary documents: never convert line endings
+*.pdf binary
+*.onnx binary
