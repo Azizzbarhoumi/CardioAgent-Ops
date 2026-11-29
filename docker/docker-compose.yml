@@ -1,8 +1,9 @@
-# CardioAgent-Ops: Docker Compose configuration (located in docker/ per PROJECT_STRUCTURE.md)
-# Run from repo root:
-#   docker compose -f docker/docker-compose.yml up --build
-# Include Milestones 3-5 (vector-db, llm-server, agent-orchestrator):
-#   docker compose -f docker/docker-compose.yml --profile agents up --build
+# CardioAgent-Ops: Docker Compose configuration (canonical file, in docker/ per the brief).
+# The root docker-compose.yml includes this file, so from the repo root:
+#   docker compose up --build                    core: mlflow, audio-engine, react-frontend, vector-db
+#   docker compose --profile agents up --build   + llm-server, agent-orchestrator, api-gateway
+#   docker compose --profile legacy up --build   + old Streamlit UI
+# Never use `down -v`: it deletes the MLflow, Chroma and Ollama volumes.
 name: cardioagent-ops
 
 services:
@@ -95,15 +96,19 @@ services:
     restart: unless-stopped
 
   vector-db:
-    profiles:
-      - agents
     build:
       context: ..
       dockerfile: docker/vector-db/Dockerfile
     ports:
       - "${VECTOR_DB_PORT:-8002}:8000"
     volumes:
-      - chroma_data:/chroma/chroma
+      - chroma_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000 && printf \"GET /api/v2/heartbeat HTTP/1.0\r\n\r\n\" >&3 && grep -q 200 <&3' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
     restart: unless-stopped
 
   llm-server:
@@ -114,25 +119,13 @@ services:
       dockerfile: docker/llm-server/Dockerfile
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
+      # Pulled only when the fine-tuned GGUF is absent from llm_finetuning/export/ollama.
+      OLLAMA_BASE_MODEL: ${OLLAMA_BASE_MODEL:-qwen2.5:7b-instruct}
     volumes:
       - ollama_data:/root/.ollama
       - ../llm_finetuning/export/ollama:/models:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        ollama serve &
-        SERVER_PID=$$!
-        until ollama list >/dev/null 2>&1; do sleep 1; done
-        if ! ollama list | grep -q "^cardio-qwen"; then
-          ollama create cardio-qwen -f /models/Modelfile
-        fi
-        wait $$SERVER_PID
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 20s
-      timeout: 10s
-      start_period: 30s
-      retries: 5
     restart: unless-stopped
 
   agent-orchestrator:
@@ -149,13 +142,41 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
       LLM_MODEL_NAME: ${OLLAMA_MODEL:-cardio-qwen}
       LLM_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
+      RAG_VECTOR_STORE: chroma
       VECTOR_DB_HOST: vector-db
       VECTOR_DB_PORT: "8000"
+      RAG_ALLOW_MODEL_DOWNLOAD: "true"
       MLFLOW_TRACKING_URI: http://mlflow-server:5000
       MOCK_AUDIO: ${MOCK_AUDIO:-false}
+    volumes:
+      # ESC guideline PDFs are excluded from the image (.dockerignore: Data) and mounted read-only.
+      - ../Data/external/esc_guidelines:/app/Data/external/esc_guidelines:ro
+      - hf_cache:/cache/huggingface
     depends_on:
-      - vector-db
-      - llm-server
+      audio-engine:
+        condition: service_healthy
+      vector-db:
+        condition: service_healthy
+      llm-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api-gateway:
+    profiles:
+      - agents
+    build:
+      context: ..
+      dockerfile: docker/api-gateway/Dockerfile
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      AUDIO_ENGINE_URL: http://audio-engine:8000
+      ORCHESTRATOR_URL: http://agent-orchestrator:8001
+    depends_on:
+      audio-engine:
+        condition: service_healthy
+      agent-orchestrator:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
@@ -165,3 +186,5 @@ volumes:
     name: chroma-data
   ollama_data:
     name: ollama-data
+  hf_cache:
+    name: hf-cache

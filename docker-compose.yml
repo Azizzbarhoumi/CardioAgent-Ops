@@ -1,0 +1,6 @@
+name: cardioagent-ops
+# Root entry point so `docker compose up --build` works from the repository root.
+# The real configuration lives in docker/docker-compose.yml (location required by the brief);
+# relative paths there resolve from docker/, so both entry points build the same stack.
+include:
+  - docker/docker-compose.yml

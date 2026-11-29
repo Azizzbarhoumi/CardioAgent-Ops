@@ -33,7 +33,7 @@ Source of truth: the CardioAgent-Ops project brief (PDF). Anything not in the br
 | Transfer-learning backbone | ResNet18, ResNet50 or VGG16 | _to decide_ |
 | Transformer-CNN model | AST or Conformer | _to decide_ |
 | Embedding model | not named (only "Sentence-Transformers") | _to decide_ |
-| Location of `docker-compose.yml` | in `docker/` per the brief; the run command is given without a path | _to decide_ |
+| Location of `docker-compose.yml` | in `docker/` per the brief; the run command is given without a path | `docker/docker-compose.yml`, plus a root file that `include:`s it |
 
 ## 3. Proposed (not in the PDF)
 

@@ -7,7 +7,8 @@ from typing import Any
 
 from rag_engine.configs.settings import rag_settings
 from rag_engine.embeddings.embedder import Embedder
-from rag_engine.vector_store.qdrant_store import QdrantStore
+from rag_engine.vector_store.factory import make_vector_store
+from rag_engine.vector_store.qdrant_store import QdrantStore  # type hints; alternative backend
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,7 @@ class Retriever:
         score_threshold: float | None = None,
     ):
         self._embedder = embedder or Embedder()
-        self._store = store or QdrantStore(embedder=self._embedder)
+        self._store = store or make_vector_store(embedder=self._embedder)
         self._top_k = top_k or rag_settings.top_k
         self._score_threshold = score_threshold if score_threshold is not None else rag_settings.score_threshold
 

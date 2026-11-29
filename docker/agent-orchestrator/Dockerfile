@@ -1,25 +1,33 @@
 # ──────────────────────────────────────────────
-# Service 4: agent-orchestrator (LangGraph)
+# Service 4: agent-orchestrator (LangGraph: Audio -> Knowledge RAG -> Reasoning LLM)
+# Only this image carries PyTorch (CPU wheels, for sentence-transformers embeddings).
+# The audio-engine image stays TensorFlow-only.
 # ──────────────────────────────────────────────
-FROM python:3.10-slim AS base
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/cache/huggingface
 
 WORKDIR /app
 
-COPY requirements-api.txt .
-RUN pip install --no-cache-dir -r requirements-api.txt \
-    && pip install --no-cache-dir \
-       langgraph>=0.0.40 \
-       langchain>=0.1 \
-       langchain-community>=0.0.10 \
-       qdrant-client>=1.7 \
-       sentence-transformers>=2.2 \
-       httpx>=0.27
+# CPU-only torch first, so sentence-transformers does not pull the CUDA build (~4 GB).
+RUN pip install --index-url https://download.pytorch.org/whl/cpu torch
 
-COPY agents/ ./agents/
-COPY rag_engine/ ./rag_engine/
-COPY shared/ ./shared/
+COPY agents/requirements.txt ./requirements-agents.txt
+COPY rag_engine/requirements.txt ./requirements-rag.txt
+RUN pip install --timeout 120 --retries 10 -r requirements-agents.txt -r requirements-rag.txt python-multipart
 
-EXPOSE 8004
+COPY agents ./agents
+COPY rag_engine ./rag_engine
+COPY shared ./shared
 
-CMD ["uvicorn", "agents.orchestrator.server:app", "--host", "0.0.0.0", "--port", "8004"]
+RUN useradd --create-home --uid 10001 app && mkdir -p /cache/huggingface && chown -R app /cache
+USER app
 
+EXPOSE 8001
+HEALTHCHECK --interval=20s --timeout=10s --start-period=60s --retries=5 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5)" || exit 1
+
+CMD ["uvicorn", "agents.orchestrator.server:app", "--host", "0.0.0.0", "--port", "8001"]

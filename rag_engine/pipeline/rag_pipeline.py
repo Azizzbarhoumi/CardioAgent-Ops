@@ -9,7 +9,8 @@ from rag_engine.configs.settings import rag_settings
 from rag_engine.embeddings.embedder import Embedder
 from rag_engine.ingestion.loader import load_documents
 from rag_engine.retrieval.retriever import Retriever, RetrievalResult
-from rag_engine.vector_store.qdrant_store import QdrantStore
+from rag_engine.vector_store.factory import make_vector_store
+from rag_engine.vector_store.qdrant_store import QdrantStore  # type hints; alternative backend
 
 
 class RAGPipeline:
@@ -31,7 +32,7 @@ class RAGPipeline:
     ):
         self._guidelines_dir = guidelines_dir or rag_settings.guidelines_dir
         self._embedder = embedder or Embedder()
-        self._store = store or QdrantStore(embedder=self._embedder)
+        self._store = store or make_vector_store(embedder=self._embedder)
         self._retriever = Retriever(store=self._store, embedder=self._embedder)
 
     def index_guidelines(self, recreate_collection: bool = False) -> int:
