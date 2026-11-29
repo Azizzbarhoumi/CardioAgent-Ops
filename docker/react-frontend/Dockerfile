@@ -15,6 +15,5 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 COPY --from=dockerconf nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=dockerconf 40-runtime-config.sh /docker-entrypoint.d/40-runtime-config.sh
 RUN sed -i 's/\r$//' /docker-entrypoint.d/40-runtime-config.sh && chmod +x /docker-entrypoint.d/40-runtime-config.sh
-$//" /docker-entrypoint.d/40-runtime-config.sh && chmod +x /docker-entrypoint.d/40-runtime-config.sh
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
