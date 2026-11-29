@@ -36,7 +36,12 @@ test('explain panel: real LLM answer with ESC sources, no template fallback', as
   await expect(panel.getByTestId('explain-votes')).toContainText('of 5');
   const dl = page.waitForEvent('download');
   await panel.getByTestId('explain-download').click();
-  const md = await (await dl).path().then(p => import('node:fs').then(fs => fs.readFileSync(p!, 'utf-8')));
-  for (const s of ['Best model (ONNX)', '## All 5 models', '## LLM explanation', '## ESC guideline passages']) expect(md).toContain(s);
+  const download = await dl;
+  expect(download.suggestedFilename()).toMatch(/_report\.pdf$/);
+  const pdfPath = resolve(root, 'docs/report/figures/ui/explain_report_sample.pdf');
+  await download.saveAs(pdfPath);
+  const pdf = (await import('node:fs')).readFileSync(pdfPath);
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(pdf.length).toBeGreaterThan(3000);
   await panel.screenshot({ path: resolve(figDir, 'explain_panel_light_desktop.png') });
 });

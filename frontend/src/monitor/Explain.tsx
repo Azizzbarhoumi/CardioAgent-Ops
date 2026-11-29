@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { explainFile, GATEWAY_URL, isLlmFallback, type Explanation } from '../api';
-import { download } from '../lib/export';
+import { downloadReportPdf } from '../lib/reportPdf';
 import { useI18n } from '../i18n';
 
 type State =
@@ -48,6 +48,7 @@ export function ExplainPanel({ file }: { file: File }) {
   const [question, setQuestion] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [elapsed, setElapsed] = useState(0);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
 
   useEffect(() => { ctrl.current?.abort(); setState({ kind: 'idle' }); }, [file]);
@@ -135,8 +136,11 @@ export function ExplainPanel({ file }: { file: File }) {
         })}</ol>
       </div>}
       <div className="explain-foot">
-        <button type="button" className="btn sm ghost" data-testid="explain-download"
-          onClick={() => download(`${file.name.replace(/\.wav$/i, '')}_report.md`, reportMarkdown(file.name, question.trim() || t('explain.defaultQuestion'), r), 'text/markdown')}>
+        <button type="button" className="btn sm ghost" data-testid="explain-download" disabled={pdfBusy}
+          onClick={() => { setPdfBusy(true); void downloadReportPdf(file.name, question.trim() || t('explain.defaultQuestion'), r, {
+            title: t('pdf.title'), question: t('pdf.question'), best: t('explain.best'), all: t('pdf.all'), explanation: t('pdf.explanation'),
+            steps: t('explain.recommendations'), sources: t('explain.sources'), warnings: t('pdf.warnings'), fallback: t('explain.fallback'),
+            disclaimer: t('disclaimer.full'), generated: t('pdf.generated') }).finally(() => setPdfBusy(false)); }}>
           {t('explain.download')}</button>
         <p className="muted explain-disc">{t('disclaimer.full')}</p>
       </div>
