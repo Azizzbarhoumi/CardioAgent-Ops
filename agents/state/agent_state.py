@@ -25,10 +25,19 @@ class AgentState(TypedDict, total=False):
     audio_prediction_label: str         # "Normal" or "Abnormal"
     audio_confidence: float             # best model confidence
     audio_model_name: str               # name of the model used
+    audio_result: dict[str, Any]        # validated AudioAnalysisResult (read by RAG + reasoning)
+    best_model: dict[str, Any]          # ONNX best-model prediction (audio-engine /analyze_onnx)
+    all_models: list[dict[str, Any]]    # the 5 independent model predictions
+    patient_context: str
 
     # ── KnowledgeRAG-Agent output ──
     rag_context: str                    # formatted guideline context
     rag_sources: list[dict[str, Any]]   # individual retrieval hits
+    rag_context_obj: dict[str, Any]     # validated RAGContextResult (excerpts for the LLM prompt)
+    retrieved_count: int
+    reasoning_report: dict[str, Any]
+    language: str
+    trace: list[dict[str, Any]]
 
     # ── ReasoningLLM-Agent output ──
     llm_reasoning: str                  # full LLM-generated reasoning text

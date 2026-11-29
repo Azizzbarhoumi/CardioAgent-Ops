@@ -39,8 +39,13 @@ export type Explanation = {
   audio_result?: { prediction_label?: string; confidence?: number; model_name?: string } | null;
   rag_output?: { sources?: RagSource[]; num_sources?: number } | null;
   clinical_reasoning?: { clinical_summary?: string; reasoning?: string; recommendations?: string[]; confidence_assessment?: string; disclaimer?: string } | null;
+  best_model?: BestModel | null;
+  all_models?: { model_key?: string; model_name?: string; prediction_label?: string; score?: number; threshold?: number }[];
   errors?: string[];
 };
+export type BestModel = { model_key?: string; model_name?: string; runtime?: string; score: number; threshold: number;
+  label_rule?: string; prediction: number; prediction_label: string; selection?: string; onnx_sha256?: string;
+  cv_test_metrics?: Record<string, number> | null };
 /** True when the reasoning agent got no LLM answer and returned its built-in template instead. */
 export const isLlmFallback = (e: Explanation) => (e.errors ?? []).some(x => x.startsWith('reasoning_llm_fallback'));
 export async function explainFile(file: File, question: string, signal?: AbortSignal): Promise<Explanation> {

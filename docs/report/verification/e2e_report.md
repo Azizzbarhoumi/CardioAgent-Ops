@@ -197,23 +197,23 @@
 | sample abnormal vgg16_transfer threshold | 0.4965 | 0.4965 | OK |
 | svm_linear 3-fold link = API | http://localhost:5000/#/experiments/1/runs/54c0512826d942c79ceba2f3321373ca | http://localhost:5000/#/experiments/1/runs/54c0512826d942c79ceba2f3321373ca | OK |
 | svm_linear train/test link = API | http://localhost:5000/#/experiments/1/runs/54c0512826d942c79ceba2f3321373ca/artifacts/figures/train_vs_test.png | http://localhost:5000/#/experiments/1/runs/54c0512826d942c79ceba2f3321373ca/artifacts/figures/train_vs_test.png | OK |
-| svm_linear analysis link = API | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | OK |
+| svm_linear analysis link = API | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | OK |
 | svm_linear 3-fold run tags | model=svm_linear v3 selected | model=svm_linear v3 true | OK |
 | svm_rbf 3-fold link = API | http://localhost:5000/#/experiments/1/runs/a8f505c1217b4255bec86601d2d2bb70 | http://localhost:5000/#/experiments/1/runs/a8f505c1217b4255bec86601d2d2bb70 | OK |
 | svm_rbf train/test link = API | http://localhost:5000/#/experiments/1/runs/a8f505c1217b4255bec86601d2d2bb70/artifacts/figures/train_vs_test.png | http://localhost:5000/#/experiments/1/runs/a8f505c1217b4255bec86601d2d2bb70/artifacts/figures/train_vs_test.png | OK |
-| svm_rbf analysis link = API | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | OK |
+| svm_rbf analysis link = API | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | OK |
 | svm_rbf 3-fold run tags | model=svm_rbf v3 selected | model=svm_rbf v3 true | OK |
 | decision_tree 3-fold link = API | http://localhost:5000/#/experiments/1/runs/0802b21ad1f8499da4f7eaf6162128e0 | http://localhost:5000/#/experiments/1/runs/0802b21ad1f8499da4f7eaf6162128e0 | OK |
 | decision_tree train/test link = API | http://localhost:5000/#/experiments/1/runs/0802b21ad1f8499da4f7eaf6162128e0/artifacts/figures/train_vs_test.png | http://localhost:5000/#/experiments/1/runs/0802b21ad1f8499da4f7eaf6162128e0/artifacts/figures/train_vs_test.png | OK |
-| decision_tree analysis link = API | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | OK |
+| decision_tree analysis link = API | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | OK |
 | decision_tree 3-fold run tags | model=decision_tree v3 selected | model=decision_tree v3 true | OK |
 | cnn_custom 3-fold link = API | http://localhost:5000/#/experiments/1/runs/1f324e1f369146daa7f5a5fdd11d2bb0 | http://localhost:5000/#/experiments/1/runs/1f324e1f369146daa7f5a5fdd11d2bb0 | OK |
 | cnn_custom train/test link = API | http://localhost:5000/#/experiments/1/runs/1f324e1f369146daa7f5a5fdd11d2bb0/artifacts/figures/train_vs_test.png | http://localhost:5000/#/experiments/1/runs/1f324e1f369146daa7f5a5fdd11d2bb0/artifacts/figures/train_vs_test.png | OK |
-| cnn_custom analysis link = API | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | OK |
+| cnn_custom analysis link = API | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | OK |
 | cnn_custom 3-fold run tags | model=cnn_custom v3 selected | model=cnn_custom v3 true | OK |
 | vgg16_transfer 3-fold link = API | http://localhost:5000/#/experiments/1/runs/b23e923fbb5e4445a7acdd5bc07766bd | http://localhost:5000/#/experiments/1/runs/b23e923fbb5e4445a7acdd5bc07766bd | OK |
 | vgg16_transfer train/test link = API | http://localhost:5000/#/experiments/1/runs/b23e923fbb5e4445a7acdd5bc07766bd/artifacts/figures/train_vs_test.png | http://localhost:5000/#/experiments/1/runs/b23e923fbb5e4445a7acdd5bc07766bd/artifacts/figures/train_vs_test.png | OK |
-| vgg16_transfer analysis link = API | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | http://localhost:5000/#/experiments/2/runs/90237ec79d5b4c9fb4182bfd28c49450 | OK |
+| vgg16_transfer analysis link = API | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea | OK |
 | vgg16_transfer 3-fold run tags | model=vgg16_transfer v3 selected | model=vgg16_transfer v3 true | OK |
 | analysis run exists | run with tags | 21 | OK |
 | benchmark svm_linear button | http://localhost:5000/#/experiments/1/runs/54c0512826d942c79ceba2f3321373ca | http://localhost:5000/#/experiments/1/runs/54c0512826d942c79ceba2f3321373ca | OK |
@@ -225,9 +225,9 @@
 | plot column = spectrogram plot box (left) | 108.6 | 108.6 | OK |
 | plot column = spectrogram plot box (right) | 896.4 | 896.4 | OK |
 | waveform plot = playhead column | 437.6..1225.4 | 437.6..1225.4 | OK |
-| audio advanced | > 1 s | 2.01 | OK |
-| playhead moved | > 0 | 15.5 | OK |
-| playhead position = audio time | 15.52 | 15.50 | OK |
+| audio advanced | > 1 s | 2.21 | OK |
+| playhead moved | > 0 | 17.012 | OK |
+| playhead position = audio time | 17.03 | 17.01 | OK |
 | light desktop 5 collapsed lanes of equal height | 5 equal | 66,66,66,66,66 | OK |
 | light desktop lanes in one column | 1 | 1 | OK |
 | light desktop Analyze horizontal scroll | 0 | 0 | OK |
@@ -293,7 +293,7 @@
 | axe light Benchmark serious/critical | 0 | 0 | OK |
 | axe light Benchmark passes | >0 | 29 | OK |
 | axe light History serious/critical | 0 | 0 | OK |
-| axe light History passes | >0 | 20 | OK |
+| axe light History passes | >0 | 22 | OK |
 | axe light Models serious/critical | 0 | 0 | OK |
 | axe light Models passes | >0 | 22 | OK |
 | axe light badges icon+text | all | 5/5 | OK |

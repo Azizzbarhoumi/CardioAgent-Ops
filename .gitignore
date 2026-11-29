@@ -22,6 +22,7 @@ frontend/playwright-report/
 # Large data and model artifacts (tracked via MLflow / data versioning, not Git)
 *.wav
 *.onnx
+!audio_engine/artifacts/cardio_model.onnx
 *.gguf
 *.safetensors
 *.pt

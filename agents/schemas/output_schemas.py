@@ -113,5 +113,7 @@ class PipelineOutput(BaseModel):
     audio_result: AudioAnalysisResult
     rag_output: RAGOutput
     clinical_reasoning: ClinicalReasoning
+    best_model: dict | None = None
+    all_models: list[dict] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
 

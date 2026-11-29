@@ -15,7 +15,7 @@ from agents.schemas.models import AudioAnalysisResult
 from agents.shared.utils import append_trace
 from agents.state.agent_state import AgentState
 from agents.state.graph_state import CardioAgentState
-from agents.tools.clients import post_audio_to_engine
+from agents.tools.clients import post_audio_to_engine, post_audio_to_onnx
 
 
 SIMULATED_PCG_RESULT = AudioAnalysisResult(
@@ -56,6 +56,40 @@ def _map_engine_response(payload: dict[str, Any]) -> AudioAnalysisResult:
         model_used=str(chosen.get("model_name", "audio-engine")),
         source="audio-engine",
         raw_details={"filename": payload.get("filename"), "models_evaluated": len(results)},
+    )
+
+
+def summarize_models(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Compact view of the 5 independent predictions for the report and the prompt."""
+    return [
+        {
+            "model_key": r.get("model_key"),
+            "model_name": r.get("model_name"),
+            "prediction_label": r.get("prediction_label"),
+            "score": r.get("score", r.get("confidence_or_score")),
+            "threshold": r.get("threshold"),
+            "score_type": r.get("score_type"),
+        }
+        for r in payload.get("results") or []
+    ]
+
+
+def map_onnx_response(onnx: dict[str, Any], all_models: list[dict[str, Any]]) -> AudioAnalysisResult:
+    """Prediction of the selected best model (ONNX); the other models are kept as context only."""
+    is_abnormal = int(onnx.get("prediction", 0)) == 1
+    votes = sum(1 for m in all_models if str(m.get("prediction_label", "")).lower() == "abnormal")
+    return AudioAnalysisResult(
+        prediction="abnormal" if is_abnormal else "normal",
+        confidence=round(_normalize_confidence(onnx.get("score", 0.0), "decision_score"), 4),
+        suspected_timing="systolic" if is_abnormal else "normal",
+        model_used=f"{onnx.get('model_name', 'best model')} (ONNX)",
+        source="audio-engine",
+        raw_details={
+            "best_model": onnx,
+            "all_models": all_models,
+            "abnormal_votes": votes,
+            "models_evaluated": len(all_models),
+        },
     )
 
 
@@ -113,8 +147,24 @@ class AudioAgent:
                 wav_bytes=wav_bytes,
                 timeout_s=self.config.http_timeout_s,
             )
-            result = _map_engine_response(payload)
+            all_models = summarize_models(payload)
+            errors = list(state.get("errors") or [])
+            best: dict[str, Any] = {}
+            try:
+                best = post_audio_to_onnx(
+                    audio_engine_url=self.config.audio_engine_url,
+                    filename=filename,
+                    wav_bytes=wav_bytes,
+                    timeout_s=self.config.http_timeout_s,
+                )
+                result = map_onnx_response(best, all_models)
+            except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
+                errors.append(f"onnx_best_model_unavailable: {exc}")
+                result = _map_engine_response(payload)
             return {
+                "best_model": best,
+                "all_models": all_models,
+                "errors": errors,
                 "audio_result": result.model_dump(),
                 "audio_analysis": payload,
                 "audio_prediction_label": "Abnormal" if result.prediction == "abnormal" else "Normal",
