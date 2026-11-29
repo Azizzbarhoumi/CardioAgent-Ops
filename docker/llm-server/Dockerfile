@@ -1,14 +1,16 @@
 # ──────────────────────────────────────────────
-# Service 1: llm-server (Ollama + QLoRA/GGUF)
+# Service 1: llm-server (Ollama). Serves the QLoRA fine-tuned GGUF when it is
+# exported to llm_finetuning/export/ollama, otherwise a pulled base model.
 # ──────────────────────────────────────────────
-FROM ollama/ollama:latest
+FROM ollama/ollama:0.12.6
 
-# Copy the Modelfile and startup script
-COPY docker/llm-server/Modelfile /root/Modelfile
-COPY docker/llm-server/entrypoint.sh /root/entrypoint.sh
-RUN chmod +x /root/entrypoint.sh
+COPY docker/llm-server/Modelfile /opt/cardio/Modelfile
+COPY docker/llm-server/entrypoint.sh /opt/cardio/entrypoint.sh
+RUN sed -i 's/\r$//' /opt/cardio/entrypoint.sh && chmod +x /opt/cardio/entrypoint.sh
 
 EXPOSE 11434
+# Healthy only once the model is registered (first start downloads it).
+HEALTHCHECK --interval=20s --timeout=10s --start-period=1800s --retries=5 \
+    CMD test -f /tmp/model-ready && ollama list >/dev/null || exit 1
 
-ENTRYPOINT ["/root/entrypoint.sh"]
-
+ENTRYPOINT ["/opt/cardio/entrypoint.sh"]

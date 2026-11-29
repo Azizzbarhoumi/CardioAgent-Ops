@@ -1,6 +1,9 @@
-# rag_engine dependencies
-qdrant-client>=1.7
-sentence-transformers>=2.2
+# rag_engine dependencies (agent-orchestrator image only; never the audio-engine image)
+chromadb>=1.0,<2.0          # wired vector store (docker `vector-db` service)
+qdrant-client>=1.7          # alternative backend, not wired in compose (RAG_VECTOR_STORE=qdrant)
+sentence-transformers>=2.2  # multilingual embeddings; falls back to hash embeddings if unavailable
+pymupdf>=1.24
+pymupdf4llm>=0.0.17
+pypdf>=4.0
 langchain>=0.1
 langchain-community>=0.0.10
-

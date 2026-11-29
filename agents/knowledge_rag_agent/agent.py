@@ -12,7 +12,7 @@ from agents.state.agent_state import AgentState
 from agents.state.graph_state import CardioAgentState
 from rag_engine.pipeline.rag_pipeline import RAGPipeline
 from rag_engine.retrieval.retriever import RetrievalResult
-from rag_engine.vector_store.qdrant_store import QdrantStore
+from rag_engine.vector_store.factory import make_vector_store
 
 
 def _coerce_audio_result(state: CardioAgentState | AgentState) -> AudioAnalysisResult:
@@ -29,15 +29,17 @@ def _coerce_audio_result(state: CardioAgentState | AgentState) -> AudioAnalysisR
 
 
 class KnowledgeRAGAgent:
-    """Queries the multilingual ESC guideline RAG pipeline (Qdrant in-memory or server)."""
+    """Queries the multilingual ESC guideline RAG pipeline (Chroma by default; Qdrant via RAG_VECTOR_STORE=qdrant)."""
 
     def __init__(self, rag_pipeline: RAGPipeline | None = None, config: AgentConfig | None = None):
         self.config = config or AgentConfig()
         if rag_pipeline is not None:
             self.rag_pipeline = rag_pipeline
         else:
-            store = QdrantStore(host=":memory:")
-            self.rag_pipeline = RAGPipeline(store=store)
+            from rag_engine.embeddings.embedder import Embedder
+
+            embedder = Embedder()
+            self.rag_pipeline = RAGPipeline(embedder=embedder, store=make_vector_store(embedder=embedder))
 
     def run(self, state: CardioAgentState | AgentState) -> dict[str, Any]:
         audio_result = _coerce_audio_result(state)
@@ -89,6 +91,16 @@ class KnowledgeRAGAgent:
         }
 
 
+_DEFAULT_AGENT: KnowledgeRAGAgent | None = None
+
+
 def knowledge_agent_node(state: AgentState) -> dict[str, Any]:
-    """LangGraph sync node compatible with agents/graph/cardio_graph.py."""
-    return KnowledgeRAGAgent().run(state)
+    """LangGraph sync node compatible with agents/graph/cardio_graph.py.
+
+    The agent (embedding model + vector-store client) is built once per
+    process, so the ESC guidelines are indexed once, not on every request.
+    """
+    global _DEFAULT_AGENT
+    if _DEFAULT_AGENT is None:
+        _DEFAULT_AGENT = KnowledgeRAGAgent()
+    return _DEFAULT_AGENT.run(state)

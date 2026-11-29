@@ -124,10 +124,16 @@ It uses the installed Microsoft Edge browser channel and saves screenshots under
 set the `PYTHON` environment variable when the project dependencies are installed in another
 Python environment.
 
-## Docker Compose (React frontend)
+## Docker Compose
 
 Install and start Docker Desktop, then open PowerShell at the project root. The existing
 `audio_engine/artifacts/models/` directory must contain the exported models.
+
+The canonical Compose file is `docker/docker-compose.yml` (location required by the brief). The
+root `docker-compose.yml` only `include:`s it, so every command below runs from the repository
+root. `docker compose -f docker/docker-compose.yml ...` gives exactly the same stack.
+
+### Core app (default)
 
 ```powershell
 cd "C:\Users\azizb\Downloads\CardioAgent-Ops"
@@ -135,22 +141,42 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build
 ```
 
-Compose starts MLflow, the FastAPI backend, and the React frontend. Open the React app at
-`http://localhost:5173`, the API health endpoint at `http://localhost:8000/health`, and MLflow at
-`http://localhost:5000`. The app-facing `VITE_API_URL` and `MLFLOW_PUBLIC_URL` default to those
-localhost addresses. If you change them, use addresses reachable by the browser; Compose-only
-hostnames such as `audio-engine` are not browser URLs.
+Starts MLflow, the analysis API (`audio-engine`), the React frontend and the Chroma vector
+database (`vector-db`). Open the React app at `http://localhost:3000`, the API health endpoint at
+`http://localhost:8000/health`, MLflow at `http://localhost:5000` and Chroma at
+`http://localhost:8002/api/v2/heartbeat`. The app-facing `VITE_API_URL` and `MLFLOW_PUBLIC_URL`
+default to those localhost addresses. If you change them, use addresses reachable by the browser;
+Compose-only hostnames such as `audio-engine` are not browser URLs.
 
-Press `Ctrl+C` to stop the foreground Compose run, then use `docker compose down`. MLflow data is
-kept in the `mlflow_data` volume; do not add `-v` if you want to retain it.
+### LLM, RAG and agents (`agents` profile)
 
-The original Streamlit UI is retained as an optional legacy service. To start it alongside the
-React app, use:
+```powershell
+docker compose --profile agents up --build
+```
+
+Adds `llm-server` (Ollama, `http://localhost:11434`), `agent-orchestrator` (LangGraph,
+`http://localhost:8001`) and `api-gateway` (`http://localhost:8080`: `/health`, `/analyze_pcg`,
+`/explain`). The React frontend does not use the gateway; it keeps calling the analysis API.
+
+On first start `llm-server` serves the QLoRA fine-tuned GGUF if it was exported to
+`llm_finetuning/export/ollama/` (Colab output, not stored in git); otherwise it pulls
+`OLLAMA_BASE_MODEL` (default `qwen2.5:7b-instruct`, about 4.7 GB) once into the `ollama-data`
+volume and registers it as `cardio-qwen`. On a machine with less than 16 GB RAM, set
+`OLLAMA_BASE_MODEL=qwen2.5:1.5b-instruct` in `.env`. The first `/explain` request also indexes
+the ESC guideline PDFs into Chroma and downloads the multilingual embedding model; later
+requests reuse both.
+
+### Legacy Streamlit UI (`legacy` profile)
 
 ```powershell
 docker compose --profile legacy up --build
 ```
 
 The Streamlit app is then available at `http://localhost:8501`.
+
+### Stopping
+
+Press `Ctrl+C` to stop a foreground run, then use `docker compose down`. MLflow, Chroma and Ollama
+data are kept in the `mlflow-data`, `chroma-data` and `ollama-data` volumes; never add `-v`.
 
 These predictions are for an educational project only and are not intended for medical diagnosis.
