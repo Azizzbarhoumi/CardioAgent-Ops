@@ -35,6 +35,9 @@ abbr{text-decoration:none;cursor:help}
 .lang{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--rule-strong);border-radius:var(--r-2)}
 .lang button{padding:4px 8px;border:0;border-radius:var(--r-1);background:none;color:var(--ink-soft);font:600 var(--fs-11)/1 var(--font-mono);letter-spacing:.06em}
 .lang button.on{background:var(--blue);color:var(--on-blue)}
+.theme-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--rule-strong);border-radius:var(--r-2);background:none;color:var(--ink-soft);font:600 var(--fs-11)/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.theme-btn:hover{border-color:var(--blue);color:var(--blue)}
+.theme-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 /* the disclaimer is an engraved rating plate, always in view, in ink (never an alert colour) */
 .plate{position:sticky;top:0;z-index:30;display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;min-height:var(--plate-h);padding:6px 24px;background:var(--paper-sunk);border-bottom:1px solid var(--rule);color:var(--ink);font-size:var(--fs-13);line-height:1.35}
