@@ -3,6 +3,7 @@ import type { Analysis, Health, HistoryItem, ModelInfo } from '../types';
 import { labelText, modelName, useI18n, type Lang } from '../i18n';
 import { fmtThreshold, metricPosition, scoreKind, sortResults } from '../lib/display';
 import { IconAbnormal, IconNormal, IconRetry, LubDub } from '../ui/icons';
+import { useTheme } from '../ui/theme';
 import { AxisBreak } from './parts';
 
 const mlflowUrl = (window.__APP_CONFIG__?.mlflowPublicUrl || import.meta.env.VITE_MLFLOW_PUBLIC_URL || 'http://localhost:5000').replace(/\/$/, '');
@@ -11,6 +12,7 @@ const TAB_KEYS = { Analyze: 'tabs.analyze', Benchmark: 'tabs.benchmark', History
 
 export function Header({ health, tab, onTab }: { health: Health | null; tab: Tab; onTab(t: Tab): void }) {
   const { t, lang, setLang } = useI18n();
+  const { theme, toggle } = useTheme();
   const plate = useRef<HTMLDivElement>(null);
   // the rail sticks just under the plate; the plate can wrap on narrow screens, so its height is measured
   useEffect(() => {
@@ -29,6 +31,13 @@ export function Header({ health, tab, onTab }: { health: Health | null; tab: Tab
       </div>
       <nav aria-label={t('tabs.label')}>{(Object.keys(TAB_KEYS) as Tab[]).map(name =>
         <button key={name} type="button" data-tab={name} aria-current={tab === name ? 'page' : undefined} className={tab === name ? 'on' : ''} onClick={() => onTab(name)}>{t(TAB_KEYS[name])}</button>)}</nav>
+      <button type="button" className="theme-btn" data-testid="theme-toggle" aria-pressed={theme === 'dark'}
+        aria-label={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')} title={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')} onClick={toggle}>
+        {theme === 'dark'
+          ? <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+          : <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>}
+        <span>{t(theme === 'dark' ? 'theme.light' : 'theme.dark')}</span>
+      </button>
       <div className="lang" role="group" aria-label={t('lang.label')}>
         {(['en', 'fr'] as Lang[]).map(l => <button key={l} type="button" aria-pressed={lang === l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
       </div>
