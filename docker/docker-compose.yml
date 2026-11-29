@@ -142,6 +142,8 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
       LLM_MODEL_NAME: ${OLLAMA_MODEL:-cardio-qwen}
       LLM_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
+      # CPU 7B: model load ~20 s + prompt eval of the RAG context; 15 s made the LLM silently fall back
+      AGENT_HTTP_TIMEOUT_S: ${AGENT_HTTP_TIMEOUT_S:-240}
       RAG_VECTOR_STORE: chroma
       VECTOR_DB_HOST: vector-db
       VECTOR_DB_PORT: "8000"
