@@ -31,5 +31,7 @@ class AgentConfig(BaseModel):
     mlflow_tracking_uri: str = Field(
         default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
     )
-    http_timeout_s: float = Field(default=15.0, ge=0.5, le=120.0)
+    http_timeout_s: float = Field(
+        default_factory=lambda: float(os.getenv("AGENT_HTTP_TIMEOUT_S", "15")), ge=0.5, le=600.0
+    )
     rag_top_k: int = Field(default=3, ge=1, le=10)
