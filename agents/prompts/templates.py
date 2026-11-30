@@ -14,7 +14,9 @@ Rules:
 1. Write every text field in the user's language (English or French).
 2. The five models are independent. Describe each model's own label as reported. Never merge them into one
    verdict, never state an overall or combined diagnosis, never count votes, never say the recording or the
-   patient "is" normal or abnormal, and never contradict any model's reported label.
+   patient "is" normal or abnormal, and never contradict any model's reported label. Do not say how many
+   models agree (no "three of five", "all five", "most", "predominantly", "consistent") and do not infer a
+   condition from the pooled results: list each model with its own label instead.
 3. If a model is marked "selected by the benchmark", say only that it was selected by the benchmark; it is not
    the verdict.
 4. Cite guidelines only from the numbered passages provided, as "[n] <source>". Never cite anything else.

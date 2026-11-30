@@ -32,8 +32,17 @@ _COMBINED = [
         r"\b(?:diagnos(?:is|ed)\s+(?:of|with)|diagnostic\s+de)\b",
         r"\b\d\s*(?:/|of|out of|sur)\s*5\s+(?:models?|modèles?)\b",
         r"\b(?:most|majority of|la plupart des|majorité des)\s+(?:the\s+)?(?:models?|modèles?)\b",
+        # vote counts in words ("four indicating abnormality and one normal", "three ... abnormal")
+        r"\b(?:one|two|three|four|un|deux|trois|quatre)\b[^.;]{0,40}\b(?:abnormal\w*|normal|anormal\w*)\b",
+        r"\ball(?: five| 5)?\s+(?:of the\s+)?(?:\w+\s+){0,3}(?:models?|classifiers?)\b[^.;]{0,30}\b(?:abnormal\w*|normal)\b",
+        r"\b(?:tous les cinq|les cinq modèles)\b[^.;]{0,30}\b(?:anormal\w*|normal\w*)\b",
+        # aggregate wording ("predominantly abnormal", "consistent abnormal findings")
+        r"\b(?:predominantly|mostly|mainly|largely|consistent(?:ly)?|unanimous(?:ly)?|majoritairement|unanimement)\s+(?:\w+\s+)?(?:abnormal|normal|anormal\w*)\b",
+        # inference drawn from the pooled results ("results ..., suggesting a valvular or cardiac issue")
+        r"\b(?:results?|findings|classifiers|models|résultats)\b[^.]{0,60}\b(?:suggest\w*|indicat\w*|point\w* to|évoqu\w*)\s+(?:a|an|une?|potential|possible)\s+[^.]{0,40}\b(?:issue|problem|disease|condition|disorder|pathology|valvulopath\w*|maladie|anomalie cardiaque)\b",
     )
 ]
+_NEGATED = re.compile(r"\b(?:not|never|no|n'est pas|pas)\s+(?:\w+\s+){0,2}$", re.I)
 _LABEL_WORDS = {"normal": "Normal", "abnormal": "Abnormal", "anormal": "Abnormal", "pathological": "Abnormal"}
 
 
@@ -60,8 +69,9 @@ def check_explanation(e: LLMExplanation, audio: AudioAnalysisResult, rag: RAGCon
     if m := _DOSE.search(text):
         res.violations.append(f"medication dose in the report: '{m.group(0)}'")
     for pat in _COMBINED:
-        if m := pat.search(text):
-            res.violations.append(f"combined diagnosis or vote: '{m.group(0)}'")
+        hits = [m for m in pat.finditer(text) if not _NEGATED.search(text[max(0, m.start() - 25):m.start()])]
+        if hits:
+            res.violations.append(f"combined diagnosis or vote: '{hits[0].group(0)}'")
             break
 
     # Contradiction: a sentence naming a model together with a label different from that model's own label.

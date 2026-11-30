@@ -222,3 +222,25 @@ def test_graph_state_keeps_keys_the_next_agents_read():
 
     for k in ("audio_result", "rag_context_obj", "reasoning_report", "errors", "trace"):
         assert k in AgentState.__annotations__, k  # LangGraph drops undeclared keys between nodes
+
+
+# Phrasings seen in real LLM answers on 2026-12-01 that the first guardrail version let through -------------
+@pytest.mark.parametrize("text", [
+    "Five heart sound classifiers yield mixed results, with four indicating abnormality and one normal.",
+    "Five heart-sound classifiers yield mixed results, with three indicating abnormal findings and two normal ones.",
+    "Five heart sound classifiers yield consistent abnormal findings.",
+    "Five heart sound classifiers yield mixed but predominantly abnormal results, suggesting a valvular or cardiac issue.",
+    "All five classifiers flagged the recording as abnormal.",
+    "Les résultats évoquent une valvulopathie.",
+])
+def test_guardrail_rejects_vote_counts_and_pooled_inference(monkeypatch, text):
+    assert not _check(monkeypatch, text).ok, text
+
+
+@pytest.mark.parametrize("text", [
+    "Five heart sound classifiers yield mixed results; each reads the recording on its own.",
+    "SVM (linear) reports Abnormal and SVM (RBF) reports Normal. VGG16 was selected by the benchmark, which is not a final verdict.",
+    "The benchmark selection is not a combined result. Confirm findings with a clinician.",
+])
+def test_guardrail_allows_per_model_descriptions(monkeypatch, text):
+    assert _check(monkeypatch, text).ok, _check(monkeypatch, text).violations
