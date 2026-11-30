@@ -156,7 +156,22 @@ docker compose --profile agents up --build
 
 Adds `llm-server` (Ollama, `http://localhost:11434`), `agent-orchestrator` (LangGraph,
 `http://localhost:8001`) and `api-gateway` (`http://localhost:8080`: `/health`, `/analyze_pcg`,
-`/explain`). The React frontend does not use the gateway; it keeps calling the analysis API.
+`/explain`). The React frontend calls the analysis API directly; only its optional "Explain this
+result" panel calls the gateway's `/explain`.
+
+What `/explain` returns and its limits:
+
+- the five model results, each with its own label, score and threshold; there is no combined label.
+  The model exported to ONNX is marked "selected by the benchmark", never presented as the verdict
+  (selection: `docs/mlops/onnx-selection.md`);
+- `report_status`: `ok` (a real LLM answer that passed the guardrails), `no_llm` (only with
+  `MOCK_LLM`, results and passages only) or `unavailable` (LLM down, timeout, invalid JSON or a
+  guardrail broken; nothing is invented). `MOCK_AUDIO` output carries `simulated: true` and a banner;
+- the guardrails are **pattern-based checks**: they reject a combined diagnosis or vote count, a
+  contradiction of a model's label and medication doses, keep only citations to retrieved passages,
+  and add the disclaimer. They catch the common phrasings, not every possible one;
+- RAG citations name the **document only**, with no page numbers: the PDF pages are merged before
+  chunking, so the index does not store pages.
 
 On first start `llm-server` serves the QLoRA fine-tuned GGUF if it was exported to
 `llm_finetuning/export/ollama/` (Colab output, not stored in git); otherwise it pulls

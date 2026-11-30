@@ -13,30 +13,29 @@ from pydantic import BaseModel, Field
 # ── AudioAgent output schema ──────────────────────────────────────────
 
 
-class AudioAnalysisResult(BaseModel):
-    """Validated output of the AudioAgent."""
+class ModelPredictionOut(BaseModel):
+    """One audio model's own result, unchanged."""
 
-    prediction_label: str = Field(
-        ...,
-        pattern=r"^(Normal|Abnormal)$",
-        description="Must be exactly 'Normal' or 'Abnormal'.",
-    )
-    confidence: float = Field(
-        ..., ge=0.0, le=1.0,
-        description="Model confidence score between 0 and 1.",
-    )
-    model_name: str = Field(
-        ..., min_length=1,
-        description="Name of the audio model that produced the prediction.",
-    )
-    duration_s: float = Field(
-        ..., gt=0,
-        description="Duration of the recording in seconds.",
-    )
-    sample_rate: int = Field(
-        ..., gt=0,
-        description="Sample rate after resampling.",
-    )
+    model_key: str
+    model_name: str
+    prediction_label: str = Field(..., pattern=r"^(Normal|Abnormal)$")
+    score: float
+    score_type: str | None = None
+    threshold: float
+    label_rule: str | None = None
+    selected_by_benchmark: bool = False
+
+
+class AudioAnalysisResult(BaseModel):
+    """The five independent model results. No combined label, no derived confidence."""
+
+    status: str = Field(..., pattern=r"^(ok|unavailable)$")
+    simulated: bool = False
+    models: list[ModelPredictionOut] = Field(default_factory=list)
+    selected_model_key: str | None = None
+    selection_rule: str | None = None
+    unavailable_reason: str | None = None
+    duration_s: float | None = None
 
 
 # ── KnowledgeRAG-Agent output schema ──────────────────────────────────
@@ -54,7 +53,7 @@ class RAGOutput(BaseModel):
     """Validated output of the KnowledgeRAG-Agent."""
 
     context: str = Field(
-        ..., min_length=1,
+        default="",
         description="Formatted context string for the LLM prompt.",
     )
     sources: list[RAGSource] = Field(
@@ -71,40 +70,23 @@ class RAGOutput(BaseModel):
 
 
 class ClinicalReasoning(BaseModel):
-    """Validated output of the ReasoningLLM-Agent.
+    """The explanation report. report_status: ok (real LLM answer, passed the guardrails), no_llm (explicit
+    MOCK_LLM: per-model results and passages only) or unavailable (no invented text)."""
 
-    This is the **anti-hallucination** guardrail: the LLM must produce
-    structured output matching this exact schema.
-    """
-
-    clinical_summary: str = Field(
-        ..., min_length=10,
-        description="Structured clinical summary of the analysis.",
-    )
-    reasoning: str = Field(
-        ..., min_length=10,
-        description="Step-by-step medical reasoning.",
-    )
-    recommendations: list[str] = Field(
-        ..., min_length=1,
-        description="At least one actionable clinical recommendation.",
-    )
-    confidence_assessment: str = Field(
-        ...,
-        pattern=r"^(high|medium|low)$",
-        description="Self-assessed confidence: 'high', 'medium', or 'low'.",
-    )
-    guideline_references: list[str] = Field(
-        default_factory=list,
-        description="ESC guideline sources cited in the reasoning.",
-    )
-    disclaimer: str = Field(
-        default="This analysis is for educational purposes only and is not a medical diagnosis.",
-        description="Mandatory medical disclaimer.",
-    )
+    report_status: str = Field(..., pattern=r"^(ok|no_llm|unavailable)$")
+    llm_used: bool
+    unavailable_reason: str | None = None
+    clinical_summary: str = ""
+    recommendations: list[str] = Field(default_factory=list)
+    guideline_references: list[str] = Field(default_factory=list)
+    disclaimer: str = Field(..., min_length=10)
+    guardrail_notes: list[str] = Field(default_factory=list)
 
 
 # ── Full pipeline output (returned to API Gateway) ────────────────────
+
+
+SIMULATED_BANNER = "Simulated, not a real analysis."
 
 
 class PipelineOutput(BaseModel):
@@ -113,7 +95,7 @@ class PipelineOutput(BaseModel):
     audio_result: AudioAnalysisResult
     rag_output: RAGOutput
     clinical_reasoning: ClinicalReasoning
-    best_model: dict | None = None
-    all_models: list[dict] = Field(default_factory=list)
+    simulated: bool = False
+    banner: str | None = None
+    llm_model: str | None = None
     errors: list[str] = Field(default_factory=list)
-

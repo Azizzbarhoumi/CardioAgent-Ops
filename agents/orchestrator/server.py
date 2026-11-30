@@ -10,7 +10,9 @@ from __future__ import annotations
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
 from agents.graph.cardio_graph import run_pipeline
+from agents.configs.settings import AgentConfig
 from agents.schemas.output_schemas import (
+    SIMULATED_BANNER,
     AudioAnalysisResult,
     ClinicalReasoning,
     PipelineOutput,
@@ -46,43 +48,35 @@ async def handle_run_pipeline(
 
     # Assemble validated output
     try:
-        analysis = result.get("audio_analysis", {})
-        audio_result = AudioAnalysisResult(
-            prediction_label=result.get("audio_prediction_label", "Unknown"),
-            confidence=result.get("audio_confidence", 0.0),
-            model_name=result.get("audio_model_name", "Unknown"),
-            duration_s=analysis.get("duration_s", 0),
-            sample_rate=analysis.get("sample_rate_after_resampling", 2000),
-        )
+        audio = result.get("audio_result") or {"status": "unavailable", "unavailable_reason": "audio analysis unavailable"}
+        audio_result = AudioAnalysisResult(**{k: v for k, v in audio.items() if k != "filename"})
 
-        rag_sources_raw = result.get("rag_sources", [])
-        rag_sources = [RAGSource(**s) for s in rag_sources_raw] if rag_sources_raw else []
-        # KnowledgeRAGAgent returns rag_context as a dict when audio_result is in the state (its CardioAgentState
-        # contract); the API field is the formatted text, so rebuild it from the chunks in that case.
+        # KnowledgeRAGAgent returns rag_context as a dict when audio_result is in the state; the API field is text.
         context = result.get("rag_context", "")
         if not isinstance(context, str):
             chunks = (result.get("rag_context_obj") or context or {}).get("retrieved_chunks", [])
-            context = "\n\n---\n\n".join(f"[Source: {c.get('source')} | Score: {c.get('score', 0):.3f}]\n{c.get('content', '')}" for c in chunks)
-        rag_output = RAGOutput(
-            context=context,
-            sources=rag_sources,
-            num_sources=len(rag_sources),
-        )
+            context = "\n\n---\n\n".join(
+                f"[Source: {c.get('source')} | Score: {c.get('score', 0):.3f}]\n{c.get('content', '')}" for c in chunks)
+        rag_sources = [RAGSource(**s) for s in result.get("rag_sources", [])]
+        rag_output = RAGOutput(context=context, sources=rag_sources, num_sources=len(rag_sources))
 
+        rep = result.get("reasoning_report") or {"report_status": "unavailable", "llm_used": False,
+                                                  "unavailable_reason": "report unavailable", "disclaimer":
+                                                  "Educational project only. Not a medical device; this is not a diagnosis."}
         clinical = ClinicalReasoning(
-            clinical_summary=result.get("clinical_summary", ""),
-            reasoning=result.get("llm_reasoning", ""),
-            recommendations=result.get("recommendations", []),
-            confidence_assessment=result.get("confidence_assessment", "low"),
-            guideline_references=[],
+            report_status=rep["report_status"], llm_used=rep.get("llm_used", False),
+            unavailable_reason=rep.get("unavailable_reason"), clinical_summary=rep.get("summary", ""),
+            recommendations=rep.get("recommended_next_steps", []), guideline_references=rep.get("guideline_references", []),
+            disclaimer=rep["disclaimer"], guardrail_notes=rep.get("guardrail_notes", []),
         )
-
+        simulated = bool(audio_result.simulated)
         return PipelineOutput(
             audio_result=audio_result,
             rag_output=rag_output,
             clinical_reasoning=clinical,
-            best_model=result.get("best_model") or None,
-            all_models=result.get("all_models") or [],
+            simulated=simulated,
+            banner=SIMULATED_BANNER if simulated else None,
+            llm_model=AgentConfig().llm_model if clinical.llm_used else None,
             errors=result.get("errors", []),
         )
     except Exception as exc:

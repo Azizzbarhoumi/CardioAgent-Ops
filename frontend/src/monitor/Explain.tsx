@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { explainFile, GATEWAY_URL, isLlmFallback, type Explanation } from '../api';
+import { explainFile, GATEWAY_URL, type Explanation } from '../api';
 import { downloadReportPdf } from '../lib/reportPdf';
 import { useI18n } from '../i18n';
 
@@ -10,39 +10,11 @@ type State =
   | { kind: 'error'; message: string };
 
 // PDF-to-markdown leftovers: <sup>refs</sup> (sometimes without the closing ">"), markdown emphasis, table pipes.
-const pct = (v?: number) => (v == null ? 'n/a' : `${(v * 100).toFixed(1)} %`);
-
-/** Plain-text report with everything shown in the panel (for the project report or a teacher). */
-export function reportMarkdown(file: string, question: string, r: Explanation): string {
-  const b = r.best_model;
-  const c = r.clinical_reasoning ?? {};
-  const out = [`# Heart sound report: ${file}`, '', `Question: ${question}`, ''];
-  if (b) {
-    out.push('## Best model (ONNX)', '', `- Model: ${b.model_name} (${b.runtime})`, `- Prediction: **${b.prediction_label}**`,
-      `- Decision score: ${b.score.toFixed(4)} (threshold ${b.threshold}, rule ${b.label_rule ?? ''})`);
-    const m = b.cv_test_metrics ?? {};
-    if (Object.keys(m).length) out.push(`- Cross-validated test metrics: recall ${pct(m.recall)}, specificity ${pct(m.specificity)}, balanced accuracy ${pct(m.balanced_accuracy)}, ROC AUC ${m.roc_auc?.toFixed(3) ?? 'n/a'}`);
-    if (b.selection) out.push(`- Why this model: ${b.selection}`);
-    out.push('');
-  }
-  if (r.all_models?.length) {
-    out.push('## All 5 models', '', '| Model | Prediction | Score | Threshold |', '|---|---|---|---|',
-      ...r.all_models.map(m => `| ${m.model_name} | ${m.prediction_label} | ${m.score?.toFixed(4) ?? ''} | ${m.threshold ?? ''} |`), '');
-  }
-  out.push('## LLM explanation', '', isLlmFallback(r) ? '_The LLM did not answer: built-in template text._' : '', c.clinical_summary ?? '', '');
-  if (c.recommendations?.length) out.push('### Suggested next steps', '', ...c.recommendations.map(x => `- ${x}`), '');
-  const src = r.rag_output?.sources ?? [];
-  if (src.length) out.push('## ESC guideline passages', '', ...src.map((s, i) => `${i + 1}. ${s.source} (similarity ${Number(s.score).toFixed(3)}): ${clean(s.text).slice(0, 600)}`), '');
-  if (r.errors?.length) out.push('## Warnings', '', ...r.errors.map(e => `- ${e}`), '');
-  out.push('---', 'Educational project only. Not a medical device; not for diagnosis.');
-  return out.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
-}
-
 const clean = (text: string) => text.replace(/<sup>?[^<]*<\/sup>?/gi, '').replace(/<\/?[a-z]+>?/gi, '')
   .replace(/[*_#>|]+/g, '').replace(/\s+/g, ' ').trim();
 
-/** Optional LLM + RAG explanation (agents profile, through the api-gateway). The five model results above stay
- *  the reference: this panel only adds guideline context and a generated summary. */
+/** Optional LLM + RAG explanation (agents profile, through the api-gateway). It lists the five model results
+ *  separately (the benchmark-selected one is only marked), the report state, and the retrieved passages. */
 export function ExplainPanel({ file }: { file: File }) {
   const { t, lang } = useI18n();
   const [question, setQuestion] = useState('');
@@ -80,9 +52,15 @@ export function ExplainPanel({ file }: { file: File }) {
 
   const busy = state.kind === 'loading';
   const r = state.kind === 'done' ? state.data : null;
-  const fallback = r ? isLlmFallback(r) : false;
+  const audio = r?.audio_result;
+  const rep = r?.clinical_reasoning;
   const sources = r?.rag_output?.sources ?? [];
-  const recs = r?.clinical_reasoning?.recommendations ?? [];
+  const recs = rep?.recommendations ?? [];
+  const pdfLabels = () => ({
+    title: t('pdf.title'), question: t('pdf.question'), models: t('explain.models'), selected: t('explain.selected'),
+    explanation: t('pdf.explanation'), steps: t('explain.recommendations'), sources: t('explain.sources'), warnings: t('pdf.warnings'),
+    noLlm: t('explain.noLlm'), unavailable: t('explain.reportUnavailable'), simulated: t('explain.simulated'),
+    disclaimer: t('disclaimer.full'), generated: t('pdf.generated') });
 
   return <section className="explain no-print" aria-labelledby="explain-title" data-testid="explain-panel">
     <div className="sec-head">
@@ -101,48 +79,44 @@ export function ExplainPanel({ file }: { file: File }) {
     {busy && <p className="explain-status" role="status">{t('explain.loading', { s: elapsed })}</p>}
     {state.kind === 'error' && <div className="alert error" role="alert" data-testid="explain-error">{state.message}</div>}
     {r && state.kind === 'done' && <div className="explain-out" data-testid="explain-result" lang={lang}>
-      {fallback
-        ? <div className="alert warning" role="status" data-testid="explain-fallback">{t('explain.fallback')}</div>
-        : <p className="explain-meta mono">{t('explain.meta', { s: (state.ms / 1000).toFixed(0), n: sources.length })}</p>}
-      {r.best_model && <div className="explain-block best" data-testid="explain-best">
-        <h3>{t('explain.best')}</h3>
-        <div className="best-row">
-          <span className={`badge ${r.best_model.prediction === 1 ? 'abn' : 'nor'}`} data-testid="explain-best-label">{r.best_model.prediction_label}</span>
-          <b>{r.best_model.model_name}</b>
-          <span className="mono muted">ONNX · {t('explain.scoreThr', { s: r.best_model.score.toFixed(4), t: String(r.best_model.threshold) })}</span>
-        </div>
-        {r.best_model.cv_test_metrics && <p className="mono muted best-cv">{t('explain.cv', {
-          r: pct(r.best_model.cv_test_metrics.recall), sp: pct(r.best_model.cv_test_metrics.specificity),
-          ba: pct(r.best_model.cv_test_metrics.balanced_accuracy), auc: (r.best_model.cv_test_metrics.roc_auc ?? 0).toFixed(3) })}</p>}
-        {(r.all_models ?? []).length > 0 && <p className="muted best-votes" data-testid="explain-votes">{t('explain.votes', {
-          n: (r.all_models ?? []).filter(m => m.prediction_label === 'Abnormal').length, total: (r.all_models ?? []).length })}</p>}
+      {r.simulated && <div className="alert error" role="alert" data-testid="explain-simulated">{t('explain.simulated')}</div>}
+      {audio?.status === 'unavailable' && <div className="alert error" role="alert" data-testid="explain-audio-unavailable">
+        {t('explain.audioUnavailable')}{audio.unavailable_reason ? ` (${audio.unavailable_reason})` : ''}</div>}
+      {(audio?.models ?? []).length > 0 && <div className="explain-block" data-testid="explain-models">
+        <h3>{t('explain.models')}</h3>
+        <table className="explain-table"><tbody>{audio!.models.map(m => <tr key={m.model_key} data-model-key={m.model_key}>
+          <td>{m.model_name}{m.selected_by_benchmark && <span className="sel-tag" data-testid="explain-selected">{t('explain.selected')}</span>}</td>
+          <td><span className={`badge ${m.prediction_label === 'Abnormal' ? 'abn' : 'nor'}`}>{m.prediction_label}</span></td>
+          <td className="mono">{t('explain.scoreThr', { s: m.score.toFixed(4), t: Number.isInteger(m.threshold) ? String(m.threshold) : m.threshold.toFixed(4) })}</td>
+        </tr>)}</tbody></table>
       </div>}
-      <div className="explain-block">
+      {rep?.report_status === 'unavailable' && <div className="alert warning" role="status" data-testid="explain-report-unavailable">
+        {t('explain.reportUnavailable')}{rep.unavailable_reason ? ` (${rep.unavailable_reason})` : ''}</div>}
+      {rep?.report_status === 'no_llm' && <div className="alert warning" role="status" data-testid="explain-no-llm">{t('explain.noLlm')}</div>}
+      {rep?.report_status === 'ok' && <p className="explain-meta mono">{t('explain.meta', { s: (state.ms / 1000).toFixed(0), n: sources.length })}{r.llm_model ? ` · ${r.llm_model}` : ''}</p>}
+      {rep && rep.report_status !== 'unavailable' && rep.clinical_summary && <div className="explain-block">
         <h3>{t('explain.summary')}</h3>
-        <p data-testid="explain-summary">{r.clinical_reasoning?.clinical_summary}</p>
+        <p data-testid="explain-summary" style={{ whiteSpace: 'pre-line' }}>{rep.clinical_summary}</p>
         {recs.length > 0 && <>
           <h3>{t('explain.recommendations')}</h3>
           <ul>{recs.map((x, i) => <li key={i}>{x}</li>)}</ul>
         </>}
-      </div>
+      </div>}
       {sources.length > 0 && <div className="explain-block">
         <h3>{t('explain.sources')}</h3>
         <ol className="explain-sources" data-testid="explain-sources">{sources.map((s, i) => {
           const text = clean(s.text);
           return <li key={i}>
-            <div className="src-head mono"><span>{s.source}{s.page != null ? ` · p. ${s.page}` : ''}</span><span>{t('explain.score')} {Number(s.score).toFixed(3)}</span></div>
+            <div className="src-head mono"><span>[{i + 1}] {s.source}{s.page != null ? ` · p. ${s.page}` : ''}</span><span>{t('explain.score')} {Number(s.score).toFixed(3)}</span></div>
             <p>{text.slice(0, 420)}{text.length > 420 ? '…' : ''}</p>
           </li>;
         })}</ol>
       </div>}
       <div className="explain-foot">
         <button type="button" className="btn sm ghost" data-testid="explain-download" disabled={pdfBusy}
-          onClick={() => { setPdfBusy(true); void downloadReportPdf(file.name, question.trim() || t('explain.defaultQuestion'), r, {
-            title: t('pdf.title'), question: t('pdf.question'), best: t('explain.best'), all: t('pdf.all'), explanation: t('pdf.explanation'),
-            steps: t('explain.recommendations'), sources: t('explain.sources'), warnings: t('pdf.warnings'), fallback: t('explain.fallback'),
-            disclaimer: t('disclaimer.full'), generated: t('pdf.generated') }).finally(() => setPdfBusy(false)); }}>
+          onClick={() => { setPdfBusy(true); void downloadReportPdf(file.name, question.trim() || t('explain.defaultQuestion'), r, pdfLabels()).finally(() => setPdfBusy(false)); }}>
           {t('explain.download')}</button>
-        <p className="muted explain-disc">{t('disclaimer.full')}</p>
+        <p className="muted explain-disc">{rep?.disclaimer || t('disclaimer.full')}</p>
       </div>
     </div>}
   </section>;

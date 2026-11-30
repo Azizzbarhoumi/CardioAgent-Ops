@@ -24,21 +24,15 @@ def post_audio_to_engine(
         return response.json()
 
 
-def post_audio_to_onnx(
-    *,
-    audio_engine_url: str,
-    filename: str,
-    wav_bytes: bytes,
-    timeout_s: float = 15.0,
-) -> dict[str, Any]:
-    """Send a WAV recording to audio-engine /analyze_onnx (best model, ONNX Runtime)."""
+def get_onnx_model_meta(*, audio_engine_url: str, timeout_s: float = 15.0) -> dict[str, Any]:
+    """Which model the benchmark selected (exported to ONNX): audio-engine GET /onnx_model -> meta."""
     with httpx.Client(timeout=timeout_s) as client:
-        response = client.post(
-            f"{audio_engine_url.rstrip('/')}/analyze_onnx",
-            files={"file": (filename, wav_bytes, "audio/wav")},
-        )
+        response = client.get(f"{audio_engine_url.rstrip('/')}/onnx_model")
         response.raise_for_status()
-        return response.json()
+        body = response.json()
+    if not body.get("loaded") or not body.get("meta"):
+        raise ValueError(body.get("error") or "ONNX model not loaded")
+    return body["meta"]
 
 
 def call_ollama_chat(

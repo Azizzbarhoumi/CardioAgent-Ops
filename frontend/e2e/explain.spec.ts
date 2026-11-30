@@ -11,7 +11,7 @@ const wav = resolve(root, 'tests/fixtures/golden_v2/wavs/pascal_murmur_197_13081
 const figDir = resolve(root, 'docs/report/figures/ui');
 mkdirSync(figDir, { recursive: true });
 
-test('explain panel: real LLM answer with ESC sources, no template fallback', async ({ page }) => {
+test('explain panel: five separate results, real LLM report or explicit unavailable state, ESC sources', async ({ page }) => {
   test.setTimeout(600_000);
   await page.goto('/');
   await expect(page.getByText('API and models ready')).toBeVisible({ timeout: 300_000 });
@@ -23,17 +23,25 @@ test('explain panel: real LLM answer with ESC sources, no template fallback', as
   const resp = page.waitForResponse(r => r.url().endsWith('/explain') && r.request().method() === 'POST', { timeout: 320_000 });
   await panel.getByTestId('explain-run').click();
   await expect(panel.getByRole('status')).toBeVisible();
-  expect((await resp).status()).toBe(200);
+  const response = await resp;
+  expect(response.status()).toBe(200);
+  // Record which LLM produced this run, so no result is attributed to the wrong model.
+  const body = await response.json();
+  test.info().annotations.push({ type: 'llm_model', description: String(body.llm_model ?? 'none (report not generated)') });
+  console.log(`[explain e2e] llm_model=${body.llm_model ?? 'none'} report_status=${body.clinical_reasoning?.report_status}`);
   await expect(panel.getByTestId('explain-result')).toBeVisible({ timeout: 30_000 });
-  await expect(panel.getByTestId('explain-fallback')).toHaveCount(0);
-  await expect(panel.getByTestId('explain-summary')).not.toBeEmpty();
+  // Five separate results, exactly one marked as selected by the benchmark, never a verdict.
+  const rows = panel.getByTestId('explain-models').locator('tr');
+  await expect(rows).toHaveCount(5);
+  await expect(panel.getByTestId('explain-selected')).toHaveCount(1);
+  await expect(panel.getByTestId('explain-simulated')).toHaveCount(0);
+  // Either a real LLM report, or an explicit "report unavailable" (never a template that looks real).
+  const unavailable = await panel.getByTestId('explain-report-unavailable').count();
+  if (unavailable === 0) await expect(panel.getByTestId('explain-summary')).not.toBeEmpty();
+  else await expect(panel.getByTestId('explain-summary')).toHaveCount(0);
   const sources = panel.getByTestId('explain-sources').locator('li');
   expect(await sources.count()).toBeGreaterThan(0);
   for (const text of await sources.allInnerTexts()) expect(text).not.toMatch(/doi\.org/i);
-  // The report is built on the ONNX best model and keeps the 5 models as context.
-  await expect(panel.getByTestId('explain-best')).toContainText('SVM (RBF)');
-  await expect(panel.getByTestId('explain-best')).toContainText('ONNX');
-  await expect(panel.getByTestId('explain-votes')).toContainText('of 5');
   const dl = page.waitForEvent('download');
   await panel.getByTestId('explain-download').click();
   const download = await dl;

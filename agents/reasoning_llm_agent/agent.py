@@ -1,254 +1,103 @@
-"""ReasoningLLMAgent node: bilingual (EN/FR) synthesis with Pydantic v2 guardrails."""
+"""ReasoningLLMAgent node: explains the five separate model results with the retrieved ESC passages.
+
+States (`report_status`):
+- "ok":          a real LLM answer that passed the guardrails (agents/shared/report_guardrails.py);
+- "no_llm":      MOCK_LLM set explicitly; the report contains only the per-model results and the retrieved
+                 passages, labelled "no LLM used";
+- "unavailable": the LLM failed, timed out, returned invalid JSON, broke a guardrail, or there was no audio
+                 analysis. No text is invented in that case.
+"""
 
 from __future__ import annotations
 
 import json
 import os
-from typing import Any, Literal
-
-import httpx
+from typing import Any
 
 from agents.configs.settings import AgentConfig
-from agents.prompts.templates import REASONING_SYSTEM_PROMPT, build_reasoning_prompt, detect_language
-from agents.schemas.models import (
-    EDUCATIONAL_DISCLAIMER,
-    AudioAnalysisResult,
-    ClinicalReasoningReport,
-    RAGContextResult,
-)
+from agents.prompts.templates import REASONING_SYSTEM_PROMPT, build_reasoning_prompt, detect_language, format_models
+from agents.schemas.models import AudioAnalysisResult, LLMExplanation, RAGContextResult
+from agents.shared.report_guardrails import DISCLAIMER_EN, DISCLAIMER_FR, check_explanation
 from agents.shared.utils import append_trace
 from agents.state.graph_state import CardioAgentState
 from agents.tools.clients import call_ollama_chat
 
 
-EDUCATIONAL_DISCLAIMER_FR = (
-    "Prototype éducatif d'aide à la décision clinique uniquement. Ce n'est pas un dispositif médical ; "
-    "les résultats doivent être confirmés par un cardiologue et une échocardiographie transthoracique (ETT)."
-)
+def _report(status: str, *, language: str, summary: str = "", steps: list[str] | None = None,
+            refs: list[str] | None = None, disclaimer: str = "", reason: str | None = None,
+            llm_used: bool = False, notes: list[str] | None = None) -> dict[str, Any]:
+    return {
+        "report_status": status,
+        "llm_used": llm_used,
+        "unavailable_reason": reason,
+        "summary": summary,
+        "recommended_next_steps": steps or [],
+        "guideline_references": refs or [],
+        "disclaimer": disclaimer or (DISCLAIMER_FR if language == "fr" else DISCLAIMER_EN),
+        "guardrail_notes": notes or [],
+    }
 
 
-def _deterministic_grounded_report(
-    audio_result: AudioAnalysisResult,
-    rag_context: RAGContextResult,
-    *,
-    language: Literal["en", "fr"] = "en",
-) -> ClinicalReasoningReport:
-    """Produce a deterministic guideline-grounded report in EN or FR when llm-server is offline."""
-    sources = sorted({chunk.source for chunk in rag_context.retrieved_chunks}) or ["ESC_2021_VHD_Guidelines"]
-
-    if language == "fr":
-        timing_fr = {
-            "systolic": "systolique",
-            "diastolic": "diastolique",
-            "continuous": "continu",
-            "normal": "normal",
-            "unknown": "indéterminé",
-        }.get(audio_result.suspected_timing, audio_result.suspected_timing)
-
-        if audio_result.prediction == "abnormal":
-            risk_level: Literal["low", "moderate", "high"] = "high" if audio_result.confidence >= 0.85 else "moderate"
-            if audio_result.suspected_timing == "systolic":
-                conditions = [
-                    "Rétrécissement aortique (souffle mésosystolique éjectionnel)",
-                    "Insuffisance mitrale ou tricuspide (souffle holosystolique)",
-                ]
-            elif audio_result.suspected_timing == "diastolic":
-                conditions = [
-                    "Insuffisance aortique (souffle protodiastolique doux)",
-                    "Rétrécissement mitral (roulement diastolique)",
-                ]
-            else:
-                conditions = ["Souffle cardiaque ou valvulopathie suspectée nécessitant un bilan"]
-
-            summary = (
-                f"L'analyse PCG a détecté un bruit cardiaque anormal de type {timing_fr} "
-                f"(confiance {audio_result.confidence:.0%}, source : {audio_result.source}). "
-                "Conformément aux recommandations d'auscultation cardiaque et ESC, une confirmation par "
-                "échocardiographie transthoracique (ETT) est indiquée."
-            )
-            next_steps = [
-                "Prescrire une échocardiographie transthoracique (ETT) en première intention.",
-                "Réaliser une auscultation cardiaque ciblée (foyers aortique, mitral, irradiations) et un ECG 12 dérivations.",
-                "Orienter vers un cardiologue selon les symptômes et la sévérité hémodynamique.",
-            ]
-        else:
-            risk_level = "low"
-            conditions = ["Aucun souffle pathologique détecté lors du dépistage PCG"]
-            summary = (
-                f"Le dépistage PCG classe l'enregistrement comme normal "
-                f"(confiance {audio_result.confidence:.0%}, source : {audio_result.source}). "
-                "Les bruits B1 et B2 ne présentent pas d'anomalie évidente."
-            )
-            next_steps = [
-                "Corréler avec l'examen clinique et les antécédents du patient.",
-                "Envisager une auscultation spécialisée ou une ETT uniquement si des symptômes persistent.",
-            ]
-
-        return ClinicalReasoningReport(
-            summary=summary,
-            risk_level=risk_level,
-            suspected_conditions=conditions,
-            guideline_references=sources,
-            recommended_next_steps=next_steps,
-            disclaimer=EDUCATIONAL_DISCLAIMER_FR,
-            grounded=True,
-        )
-
-    # English grounded output
-    if audio_result.prediction == "abnormal":
-        risk_level = "high" if audio_result.confidence >= 0.85 else "moderate"
-        timing = audio_result.suspected_timing
-        if timing == "systolic":
-            conditions = [
-                "Aortic stenosis (crescendo-decrescendo midsystolic murmur)",
-                "Mitral or tricuspid regurgitation (holosystolic murmur)",
-            ]
-        elif timing == "diastolic":
-            conditions = [
-                "Aortic regurgitation (early diastolic decrescendo murmur)",
-                "Mitral stenosis (mid-diastolic rumble)",
-            ]
-        else:
-            conditions = ["Suspected structural or valvular heart murmur requiring workup"]
-
-        summary = (
-            f"PCG analysis flagged an abnormal {timing} heart sound "
-            f"(confidence {audio_result.confidence:.0%}, source: {audio_result.source}). "
-            "Per ESC Valvular Heart Disease guidelines and retrieved auscultation references, "
-            "abnormal murmurs require targeted echocardiographic confirmation."
-        )
-        next_steps = [
-            "Order transthoracic echocardiography (TTE) as first-line imaging (ESC Class I, Level B).",
-            "Perform focused cardiac auscultation and 12-lead ECG.",
-            "Refer to cardiology if symptoms or structural abnormality are present.",
-        ]
-    else:
-        risk_level = "low"
-        conditions = ["No pathological murmur detected on automated PCG screening"]
-        summary = (
-            f"PCG screening classified the recording as normal "
-            f"(confidence {audio_result.confidence:.0%}, source: {audio_result.source}). "
-            "S1/S2 intervals appear unremarkable."
-        )
-        next_steps = [
-            "Correlate with clinical history and physical examination.",
-            "Repeat auscultation or TTE only if clinical symptoms persist.",
-        ]
-
-    return ClinicalReasoningReport(
-        summary=summary,
-        risk_level=risk_level,
-        suspected_conditions=conditions,
-        guideline_references=sources,
-        recommended_next_steps=next_steps,
-        disclaimer=EDUCATIONAL_DISCLAIMER,
-        grounded=True,
-    )
+def _no_llm_report(audio: AudioAnalysisResult, rag: RAGContextResult, language: str) -> dict[str, Any]:
+    head = "Aucun LLM utilisé. Résultats par modèle :" if language == "fr" else "No LLM used. Per-model results:"
+    refs = [f"[{i}] {c.source}" for i, c in enumerate(rag.retrieved_chunks, start=1)]
+    return _report("no_llm", language=language, summary=f"{head}\n{format_models(audio)}", refs=refs)
 
 
 class ReasoningLLMAgent:
-    """Calls local Ollama LLM server (EN/FR) and enforces ClinicalReasoningReport schema."""
-
     def __init__(self, config: AgentConfig | None = None):
         self.config = config or AgentConfig()
 
-    def _is_mock_llm(self) -> bool:
-        if os.getenv("MOCK_LLM", "").strip().lower() in {"1", "true", "yes", "on"}:
-            return True
-        return self.config.mock_llm
+    def _mock_llm(self) -> bool:
+        return os.getenv("MOCK_LLM", "").strip().lower() in {"1", "true", "yes", "on"} or self.config.mock_llm
 
     def run(self, state: CardioAgentState | dict[str, Any]) -> dict[str, Any]:
-        if "audio_result" in state and state["audio_result"]:
-            audio_result = AudioAnalysisResult.model_validate(state["audio_result"])
-        else:
-            label = str(state.get("audio_prediction_label", "Abnormal")).lower()
-            audio_result = AudioAnalysisResult(
-                prediction="abnormal" if label == "abnormal" else "normal",
-                confidence=float(state.get("audio_confidence", 0.91)),
-                suspected_timing="systolic" if label == "abnormal" else "normal",
-                model_used=str(state.get("audio_model_name", "mock_pcg_ensemble")),
-                source="mock",
-            )
-
+        question = state.get("patient_context") or state.get("user_prompt") or ""
+        lang = detect_language(question)
+        errors = list(state.get("errors") or [])
+        audio = AudioAnalysisResult.model_validate(state.get("audio_result") or {
+            "status": "unavailable", "unavailable_reason": "audio analysis unavailable"})
         raw_rag = state.get("rag_context_obj") or state.get("rag_context")
-        if isinstance(raw_rag, dict):
-            rag_context = RAGContextResult.model_validate(raw_rag)
-        else:
-            rag_context = RAGContextResult(
-                query=str(state.get("user_prompt") or state.get("patient_context") or "PCG"),
-                retrieved_chunks=[],
-                summary=str(raw_rag or ""),
-            )
+        rag = RAGContextResult.model_validate(raw_rag) if isinstance(raw_rag, dict) else RAGContextResult(query=question or "PCG")
 
-        patient_context = state.get("patient_context") or state.get("user_prompt") or ""
-        lang = detect_language(patient_context)
+        def done(report: dict[str, Any], status: str, detail: dict[str, Any]) -> dict[str, Any]:
+            return {"reasoning_report": report, "errors": errors,
+                    "trace": append_trace(state, "reasoning_llm_agent", status, {"language": lang, **detail})}
 
-        if not self._is_mock_llm():
-            user_prompt = build_reasoning_prompt(
-                audio_result,
-                rag_context,
-                patient_context,
-            )
-            try:
-                raw_json = call_ollama_chat(
-                    ollama_base_url=self.config.ollama_base_url,
-                    model=self.config.llm_model,
-                    system_prompt=REASONING_SYSTEM_PROMPT,
-                    user_prompt=user_prompt,
-                    timeout_s=self.config.http_timeout_s,
-                )
-                parsed = json.loads(raw_json)
-                report = ClinicalReasoningReport.model_validate(parsed)
-                return {
-                    "reasoning_report": report.model_dump(),
-                    "clinical_summary": report.summary,
-                    "llm_reasoning": report.summary,
-                    "recommendations": report.recommended_next_steps,
-                    "confidence_assessment": "high" if report.risk_level == "high" else "medium",
-                    "trace": append_trace(
-                        state,
-                        "reasoning_llm_agent",
-                        "ok",
-                        {"source": "ollama", "language": lang},
-                    ),
-                }
-            except (httpx.RequestError, httpx.HTTPStatusError, ValueError, Exception) as exc:
-                errors = list(state.get("errors") or [])
-                errors.append(f"reasoning_llm_fallback: {exc}")
-                report = _deterministic_grounded_report(audio_result, rag_context, language=lang)
-                return {
-                    "reasoning_report": report.model_dump(),
-                    "clinical_summary": report.summary,
-                    "llm_reasoning": report.summary,
-                    "recommendations": report.recommended_next_steps,
-                    "confidence_assessment": "high" if report.risk_level == "high" else "medium",
-                    "errors": errors,
-                    "trace": append_trace(
-                        state,
-                        "reasoning_llm_agent",
-                        "fallback_grounded",
-                        {"error": str(exc), "language": lang},
-                    ),
-                }
+        if audio.status != "ok" or not audio.models:
+            reason = audio.unavailable_reason or "audio analysis unavailable"
+            return done(_report("unavailable", language=lang, reason=f"report unavailable: {reason}"), "unavailable", {"reason": reason})
+        if self._mock_llm():
+            return done(_no_llm_report(audio, rag, lang), "no_llm", {"source": "MOCK_LLM"})
 
-        report = _deterministic_grounded_report(audio_result, rag_context, language=lang)
-        return {
-            "reasoning_report": report.model_dump(),
-            "clinical_summary": report.summary,
-            "llm_reasoning": report.summary,
-            "recommendations": report.recommended_next_steps,
-            "confidence_assessment": "high" if report.risk_level == "high" else "medium",
-            "trace": append_trace(state, "reasoning_llm_agent", "mock_grounded", {"language": lang}),
-        }
+        try:
+            raw = call_ollama_chat(ollama_base_url=self.config.ollama_base_url, model=self.config.llm_model,
+                                   system_prompt=REASONING_SYSTEM_PROMPT,
+                                   user_prompt=build_reasoning_prompt(audio, rag, question),
+                                   timeout_s=self.config.http_timeout_s)
+            explanation = LLMExplanation.model_validate(json.loads(raw))
+        except Exception as exc:  # network, timeout, invalid JSON, schema
+            errors.append(f"report_unavailable: {type(exc).__name__}: {exc}")
+            return done(_report("unavailable", language=lang, reason=f"report unavailable: the LLM did not return a valid answer ({type(exc).__name__})"),
+                        "unavailable", {"error": str(exc)})
+
+        checked = check_explanation(explanation, audio, rag, lang)
+        if not checked.ok:
+            errors.extend(f"guardrail: {v}" for v in checked.violations)
+            return done(_report("unavailable", language=lang, reason="report unavailable: the LLM answer broke a guardrail ("
+                                + "; ".join(checked.violations) + ")", notes=checked.notes), "guardrail_rejected",
+                        {"violations": checked.violations})
+        e = checked.explanation
+        return done(_report("ok", language=lang, summary=e.summary, steps=e.recommended_next_steps,
+                            refs=e.guideline_references, disclaimer=e.disclaimer, llm_used=True, notes=checked.notes),
+                    "ok", {"source": "ollama", "model": self.config.llm_model})
 
 
 def reasoning_agent_sync(state: dict[str, Any]) -> dict[str, Any]:
-    """LangGraph sync node compatible with agents/graph/cardio_graph.py."""
     return ReasoningLLMAgent().run(state)
 
 
 async def reasoning_agent_node(state: dict[str, Any]) -> dict[str, Any]:
-    """LangGraph async node wrapper."""
     import asyncio
 
     return await asyncio.to_thread(reasoning_agent_sync, state)

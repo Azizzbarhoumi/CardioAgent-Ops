@@ -6,26 +6,13 @@ from typing import Any
 
 from agents.configs.settings import AgentConfig
 from agents.prompts.templates import build_rag_query
-from agents.schemas.models import AudioAnalysisResult, RAGContextResult, RAGGuidelineChunk
+from agents.schemas.models import RAGContextResult, RAGGuidelineChunk
 from agents.shared.utils import append_trace
 from agents.state.agent_state import AgentState
 from agents.state.graph_state import CardioAgentState
 from rag_engine.pipeline.rag_pipeline import RAGPipeline
 from rag_engine.retrieval.retriever import RetrievalResult
 from rag_engine.vector_store.factory import make_vector_store
-
-
-def _coerce_audio_result(state: CardioAgentState | AgentState) -> AudioAnalysisResult:
-    if "audio_result" in state and state["audio_result"]:
-        return AudioAnalysisResult.model_validate(state["audio_result"])
-    label = str(state.get("audio_prediction_label", "Abnormal")).lower()
-    return AudioAnalysisResult(
-        prediction="abnormal" if label == "abnormal" else "normal",
-        confidence=float(state.get("audio_confidence", 0.91)),
-        suspected_timing="systolic" if label == "abnormal" else "normal",
-        model_used=str(state.get("audio_model_name", "mock_pcg_ensemble")),
-        source="mock",
-    )
 
 
 class KnowledgeRAGAgent:
@@ -42,9 +29,8 @@ class KnowledgeRAGAgent:
             self.rag_pipeline = RAGPipeline(embedder=embedder, store=make_vector_store(embedder=embedder))
 
     def run(self, state: CardioAgentState | AgentState) -> dict[str, Any]:
-        audio_result = _coerce_audio_result(state)
         user_query = state.get("patient_context") or state.get("user_prompt") or ""
-        query = build_rag_query(audio_result, user_query)
+        query = build_rag_query(user_query)
 
         if not self.rag_pipeline.is_indexed:
             self.rag_pipeline.index_guidelines()
@@ -68,6 +54,7 @@ class KnowledgeRAGAgent:
                         section=str(meta.get("section", "")),
                         score=clamped_score,
                         content=text,
+                        page=meta.get("page") if isinstance(meta.get("page"), int) else None,
                     )
                 )
                 rag_sources_dicts.append({"text": text, "source": source, "score": clamped_score})

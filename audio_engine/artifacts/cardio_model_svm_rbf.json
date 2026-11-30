@@ -1,0 +1,40 @@
+{
+  "model_key": "svm_rbf",
+  "display_name": "SVM (RBF)",
+  "source_file": "audio_engine/artifacts/models/svm_rbf_v3.joblib",
+  "source_sha256": "8813e4dfc0da7594fc34c56c7084faf5b6bd5748960a9af2a45767d7e367c011",
+  "onnx_file": "audio_engine/artifacts/cardio_model_svm_rbf.onnx",
+  "onnx_sha256": "a53a4e78de4bc9b2c8fa2d8ac14b3e82d5ad827661274d5d0ef530716cb7aef6",
+  "input_name": "features",
+  "input": "22 features: duration, snr, mel_1, mel_2, mel_3, mel_4, mel_5, mel_6, mel_7, mel_8, mel_9, mel_10, mel_11, mel_12, mel_13, mel_14, mel_15, mel_16, mel_17, mel_18, mel_19, mel_20",
+  "feature_version": "tabular_duration_snr_mel20_v1",
+  "output": "outputs[1][:, -1] = SVC decision score",
+  "score_type": "decision_score",
+  "threshold": 0.0,
+  "label_rule": "decision_score > 0",
+  "training_run_id": "cab8af7d030b40bc81bca1303d8559ec",
+  "benchmark_parent_run_id": "a8f505c1217b4255bec86601d2d2bb70",
+  "cv_test_metrics": {
+    "recall": 0.8393,
+    "specificity": 0.7843,
+    "balanced_accuracy": 0.8118,
+    "roc_auc": 0.895,
+    "f1": 0.6522,
+    "accuracy": 0.7968
+  },
+  "selection": "best balanced accuracy and ROC AUC (mean test, patient-grouped 3-fold CV, benchmark v3)",
+  "equivalence_check": {
+    "golden_wavs": [
+      "pascal_extra_201104021355.wav",
+      "pascal_murmur_197_1308141235553_D.wav",
+      "pascal_normal_246_1309199278902_D.wav",
+      "pascal_normal_296_1311682952647_A1.wav",
+      "physio_training-b_b0001.wav",
+      "physio_training-b_b0455.wav",
+      "physio_training-c_c0015.wav",
+      "physio_training-e_e01899.wav"
+    ],
+    "max_abs_score_diff": 1.3110039759900438e-06,
+    "same_labels": true
+  }
+}

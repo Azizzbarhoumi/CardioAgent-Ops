@@ -1,8 +1,11 @@
-"""The best model (SVM RBF) served through ONNX Runtime: `audio_engine/artifacts/cardio_model.onnx`.
+"""The benchmark-selected model served through ONNX Runtime: `audio_engine/artifacts/cardio_model.onnx`.
 
-Built by `python -m audio_engine.export.export_onnx`, which also writes `cardio_model.json` with the
-threshold, label rule, provenance and the equivalence check against the scikit-learn original.
-It uses the same decoder and the same 22 tabular features as the 5-model registry.
+Selected model: VGG16 transfer (highest mean test recall on the abnormal class, benchmark v3), exported by
+`python -m audio_engine.export.export_vgg16_onnx`. `cardio_model.json` holds the threshold, label rule,
+provenance and the ONNX-vs-Keras equivalence check. The SVM (RBF) export is kept as
+`cardio_model_svm_rbf.onnx` (tabular input), and this class serves either one, driven by `input_kind`.
+
+The five app cards are NOT served from this file: they come from the model registry (Keras / joblib).
 """
 
 from __future__ import annotations
@@ -14,7 +17,6 @@ from pathlib import Path
 
 import numpy as np
 
-from audio_engine.features.audio_features import extract_tabular_features
 from audio_engine.preprocessing.audio import AudioInput, decode_wav
 
 ARTIFACTS = Path(__file__).resolve().parents[1] / "artifacts"
@@ -47,16 +49,30 @@ class OnnxBestModel:
     def loaded(self) -> bool:
         return self._session is not None
 
+    def _inputs(self, audio: AudioInput) -> np.ndarray:
+        if self.meta.get("input_kind") == "vgg16_image":
+            from audio_engine.features.audio_features import extract_gray_mel, vgg_input
+
+            gray, _ = extract_gray_mel(audio.signal, audio.sample_rate)
+            return vgg_input(gray).astype(np.float32)[None]
+        from audio_engine.features.audio_features import extract_tabular_features
+
+        return extract_tabular_features(audio.signal, audio.sample_rate).reshape(1, -1).astype(np.float32)
+
     def predict(self, wav: bytes | AudioInput) -> dict:
         if not self.load():
             raise RuntimeError(self.error)
         audio = wav if isinstance(wav, AudioInput) else decode_wav(wav)
         start = time.perf_counter()
-        features = extract_tabular_features(audio.signal, audio.sample_rate).reshape(1, -1).astype(np.float32)
-        outputs = self._session.run(None, {self.meta.get("input_name", "features"): features})
-        score = float(np.asarray(outputs[1]).reshape(1, -1)[0, -1])
+        x = self._inputs(audio)
+        outputs = self._session.run(None, {self.meta.get("input_name", "features"): x})
         threshold = float(self.meta.get("threshold", 0.0))
-        prediction = int(score > threshold)
+        if self.meta.get("input_kind") == "vgg16_image":
+            score = float(np.asarray(outputs[0]).reshape(-1)[0])
+            prediction = int(score >= threshold)
+        else:  # SVM pipeline: outputs[1][:, -1] = decision score
+            score = float(np.asarray(outputs[1]).reshape(1, -1)[0, -1])
+            prediction = int(score > threshold)
         return {
             "model_key": self.meta.get("model_key"),
             "model_name": self.meta.get("display_name"),
@@ -68,7 +84,6 @@ class OnnxBestModel:
             "label_rule": self.meta.get("label_rule"),
             "prediction": prediction,
             "prediction_label": LABELS[prediction],
-            "distance_to_threshold": abs(score - threshold),
             "latency_ms": (time.perf_counter() - start) * 1000.0,
             "duration_s": float(audio.duration_s),
             "selection": self.meta.get("selection"),

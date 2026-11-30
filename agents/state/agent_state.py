@@ -22,12 +22,7 @@ class AgentState(TypedDict, total=False):
 
     # ── AudioAgent output ──
     audio_analysis: dict[str, Any]      # full audio-engine response
-    audio_prediction_label: str         # "Normal" or "Abnormal"
-    audio_confidence: float             # best model confidence
-    audio_model_name: str               # name of the model used
-    audio_result: dict[str, Any]        # validated AudioAnalysisResult (read by RAG + reasoning)
-    best_model: dict[str, Any]          # ONNX best-model prediction (audio-engine /analyze_onnx)
-    all_models: list[dict[str, Any]]    # the 5 independent model predictions
+    audio_result: dict[str, Any]        # AudioAnalysisResult: the 5 model results, separate (no combined label)
     patient_context: str
 
     # ── KnowledgeRAG-Agent output ──

@@ -1,11 +1,14 @@
-"""Export the selected best model to ONNX and prove it gives the same outputs as the original.
+"""Export SVM (RBF) to ONNX (cardio_model_svm_rbf.onnx) and prove it gives the same outputs as scikit-learn.
+
+Kept as the alternative export. The selected model (`cardio_model.onnx`) is VGG16, highest mean test recall
+in benchmark v3: see export_vgg16_onnx.py and docs/mlops/onnx-selection.md.
 
 Best model: SVM (RBF), benchmark v3 (patient-grouped 3-fold CV, mean test):
 balanced accuracy 0.812 and ROC AUC 0.895 (both best of the 5), recall 0.839 (2nd, VGG16 0.885 with
 specificity 0.676). The whole scikit-learn pipeline (StandardScaler + SVC) is exported, so the ONNX file
 takes the same 22 tabular features as the API and returns the SVC decision score (> 0 = abnormal).
 
-    python -m audio_engine.export.export_onnx            # writes cardio_model.onnx + cardio_model.json
+    python -m audio_engine.export.export_onnx            # writes cardio_model_svm_rbf.onnx + .json
 """
 
 from __future__ import annotations
@@ -66,7 +69,7 @@ def main() -> dict:
         options={id(model.named_steps["svc"]): {"raw_scores": True, "zipmap": False}},
         target_opset=17,
     )
-    onnx_path = OUT_DIR / "cardio_model.onnx"
+    onnx_path = OUT_DIR / "cardio_model_svm_rbf.onnx"
     onnx_path.write_bytes(onx.SerializeToString())
 
     names, x = golden_features()
@@ -84,7 +87,7 @@ def main() -> dict:
         "display_name": info["display_name"],
         "source_file": info["file"],
         "source_sha256": info["sha256"],
-        "onnx_file": "audio_engine/artifacts/cardio_model.onnx",
+        "onnx_file": "audio_engine/artifacts/cardio_model_svm_rbf.onnx",
         "onnx_sha256": hashlib.sha256(onnx_path.read_bytes()).hexdigest(),
         "input_name": "features",
         "input": info["input"],
@@ -99,7 +102,7 @@ def main() -> dict:
         "selection": "best balanced accuracy and ROC AUC (mean test, patient-grouped 3-fold CV, benchmark v3)",
         "equivalence_check": {"golden_wavs": names, "max_abs_score_diff": diff, "same_labels": same_labels},
     }
-    (OUT_DIR / "cardio_model.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    (OUT_DIR / "cardio_model_svm_rbf.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"written": str(onnx_path), "bytes": onnx_path.stat().st_size, **meta["equivalence_check"]}, indent=2))
     return meta
 
