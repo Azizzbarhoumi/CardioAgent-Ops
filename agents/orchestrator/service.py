@@ -30,16 +30,17 @@ def log_agent_trace_to_mlflow(result: dict[str, Any], tracking_uri: str) -> str 
         with mlflow.start_run(run_name="langgraph_cardio_trace") as run:
             audio = result.get("audio_result", {})
             report = result.get("reasoning_report", {})
+            models = audio.get("models") or []
             mlflow.log_params(
                 {
-                    "audio_source": audio.get("source", "unknown"),
-                    "prediction": audio.get("prediction", "unknown"),
-                    "suspected_timing": audio.get("suspected_timing", "unknown"),
-                    "risk_level": report.get("risk_level", "unknown"),
+                    "audio_status": audio.get("status", "unknown"),
+                    "simulated": audio.get("simulated", False),
+                    "models_abnormal": sum(1 for m in models if m.get("prediction_label") == "Abnormal"),
+                    "models_total": len(models),
+                    "report_status": report.get("report_status", "unknown"),
+                    "llm_used": report.get("llm_used", False),
                 }
             )
-            if "confidence" in audio:
-                mlflow.log_metric("audio_confidence", float(audio["confidence"]))
             mlflow.log_dict(result, "agent_workflow_result.json")
             return run.info.run_id
     except Exception:

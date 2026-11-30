@@ -8,17 +8,21 @@ from typing import Literal
 from agents.schemas.models import AudioAnalysisResult, RAGContextResult
 
 
-REASONING_SYSTEM_PROMPT = """You are a bilingual (English / French) cardiology clinical decision-support assistant.
-You can read retrieved ESC and cardiac auscultation guidelines written in either English or French.
-Synthesize the phonocardiogram (PCG) analysis and retrieved guideline excerpts into a strict JSON object.
+REASONING_SYSTEM_PROMPT = """You are a bilingual (English / French) assistant that EXPLAINS the output of five
+independent heart-sound classifiers to a student, using retrieved ESC guideline passages. You do not diagnose.
 Rules:
-1. Detect the user's language (English or French) from the prompt / patient context and write ALL text fields (`summary`, `suspected_conditions`, `recommended_next_steps`, `disclaimer`) in that exact language.
-2. Never invent diagnoses, metrics, or guideline citations not supported by the provided audio result and RAG context.
-3. Always return valid JSON matching keys:
-   summary, risk_level ("low"|"moderate"|"high"), suspected_conditions (list[str]),
-   guideline_references (list[str]), recommended_next_steps (list[str]), disclaimer (str), grounded (bool).
-4. Keep `risk_level` strictly one of "low", "moderate", or "high".
-5. Include a non-diagnostic educational disclaimer in the user's language.
+1. Write every text field in the user's language (English or French).
+2. The five models are independent. Describe each model's own label as reported. Never merge them into one
+   verdict, never state an overall or combined diagnosis, never count votes, never say the recording or the
+   patient "is" normal or abnormal, and never contradict any model's reported label.
+3. If a model is marked "selected by the benchmark", say only that it was selected by the benchmark; it is not
+   the verdict.
+4. Cite guidelines only from the numbered passages provided, as "[n] <source>". Never cite anything else.
+5. Never give medication names with doses, dosages or treatment plans. Suggest only that findings be confirmed
+   by a clinician (e.g. auscultation, echocardiography) when the passages support it.
+6. Return only valid JSON with keys: summary (str), guideline_references (list[str], each "[n] <source>"),
+   recommended_next_steps (list[str]), disclaimer (str: educational use only, not a medical device, not a
+   diagnosis).
 """
 
 _FRENCH_MARKERS = {
@@ -68,36 +72,22 @@ def detect_language(text: str) -> Literal["fr", "en"]:
     return "en"
 
 
-def build_rag_query(audio_result: AudioAnalysisResult, patient_context: str = "") -> str:
-    """Build a focused ESC guideline retrieval query from AudioAgent output and user context."""
-    lang = detect_language(patient_context)
-    if lang == "fr":
-        timing_fr = {
-            "systolic": "souffle systolique rétrécissement aortique",
-            "diastolic": "souffle diastolique insuffisance aortique",
-            "continuous": "souffle continu canal artériel",
-            "normal": "auscultation cardiaque normale B1 B2",
-            "unknown": "souffle cardiaque auscultation",
-        }.get(audio_result.suspected_timing, "souffle cardiaque")
-        parts = [
-            f"phonocardiogramme PCG {audio_result.prediction}",
-            timing_fr,
-            "recommandations ESC ETT échocardiographie",
-        ]
+def build_rag_query(patient_context: str = "") -> str:
+    """Guideline retrieval query from the user's question only: no model label is reduced into the query."""
+    if detect_language(patient_context) == "fr":
+        base = "auscultation cardiaque phonocardiogramme souffle recommandations ESC valvulopathie échocardiographie"
     else:
-        timing_en = (
-            f"{audio_result.suspected_timing} murmur"
-            if audio_result.suspected_timing not in {"normal", "unknown"}
-            else "normal S1 S2 heart sounds"
-        )
-        parts = [
-            f"heart sound PCG {audio_result.prediction}",
-            timing_en,
-            "ESC valvular heart disease echocardiography guidelines",
-        ]
-    if patient_context.strip():
-        parts.append(patient_context.strip())
-    return " ".join(parts)
+        base = "heart sound auscultation phonocardiogram murmur ESC valvular heart disease echocardiography guidelines"
+    return f"{patient_context.strip()} {base}".strip()
+
+
+def format_models(audio_result: AudioAnalysisResult) -> str:
+    lines = []
+    for i, m in enumerate(audio_result.models, start=1):
+        sel = " [selected by the benchmark, not a verdict]" if m.selected_by_benchmark else ""
+        lines.append(f"{i}. {m.model_name}: {m.prediction_label} (score {m.score:.4f}, {m.score_type or 'score'}, "
+                     f"threshold {m.threshold:g}, rule {m.label_rule or 'n/a'}){sel}")
+    return "\n".join(lines)
 
 
 def build_reasoning_prompt(
@@ -105,44 +95,18 @@ def build_reasoning_prompt(
     rag_context: RAGContextResult,
     patient_context: str = "",
 ) -> str:
-    """Assemble grounded bilingual prompt combining PCG predictions and guideline excerpts."""
+    """Five separate model results + numbered retrieved passages + the user's question."""
     lang = detect_language(patient_context)
     target_lang = "French (Français)" if lang == "fr" else "English"
     excerpts = "\n\n".join(
-        f"[{idx}] Source: {chunk.source} ({chunk.section}, score={chunk.score:.2f})\n{chunk.content}"
+        f"[{idx}] {chunk.source}{f' (p. {chunk.page})' if chunk.page is not None else ''}\n{chunk.content}"
         for idx, chunk in enumerate(rag_context.retrieved_chunks, start=1)
-    ) or "No external guideline chunks retrieved."
-
-    details = audio_result.raw_details or {}
-    best = details.get("best_model") or {}
-    lines = []
-    if best:
-        cv = best.get("cv_test_metrics") or {}
-        cv_txt = ", ".join(f"{k}={v:.3f}" for k, v in cv.items() if isinstance(v, (int, float)))
-        lines.append(
-            f"- Best model (selected by cross-validation, run with ONNX Runtime): {best.get('model_name')} -> "
-            f"{best.get('prediction_label')} (decision score {best.get('score', 0):.3f}, threshold {best.get('threshold')}, "
-            f"rule {best.get('label_rule')})"
-        )
-        if cv_txt:
-            lines.append(f"- Best model cross-validated test metrics: {cv_txt}")
-    others = details.get("all_models") or []
-    if others:
-        lines.append(f"- All {len(others)} independent models: " + "; ".join(
-            f"{m.get('model_name')}={m.get('prediction_label')}" for m in others))
-        lines.append(f"- Models voting abnormal: {details.get('abnormal_votes', '?')}/{len(others)} (context only; "
-                     "the best model's prediction is the one to explain)")
-    model_block = ("\n".join(lines) + "\n") if lines else ""
-
+    ) or "No guideline passages were retrieved: do not cite any guideline."
+    selection = f"Benchmark selection rule: {audio_result.selection_rule}\n" if audio_result.selection_rule else ""
     return (
-        f"Target Response Language: {target_lang}\n\n"
-        f"PCG Audio Analysis:\n"
-        f"- Prediction: {audio_result.prediction}\n"
-        f"- Confidence: {audio_result.confidence:.2f}\n"
-        f"- Suspected timing: {audio_result.suspected_timing}\n"
-        f"- Model source: {audio_result.model_used} ({audio_result.source})\n"
-        f"{model_block}"
-        f"- Patient context / query: {patient_context or 'None provided'}\n\n"
-        f"Retrieved Clinical Guideline Excerpts (EN/FR):\n{excerpts}\n\n"
+        f"Target response language: {target_lang}\n\n"
+        f"Five independent model results (each stands on its own):\n{format_models(audio_result)}\n{selection}\n"
+        f"User question: {patient_context or 'None provided'}\n\n"
+        f"Retrieved guideline passages (cite only these, by number):\n{excerpts}\n\n"
         f"Respond strictly with JSON in {target_lang}."
     )

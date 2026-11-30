@@ -35,19 +35,23 @@ export async function fetchSample(sample: Sample): Promise<File> {
 export const GATEWAY_URL = (window.__APP_CONFIG__?.gatewayUrl || import.meta.env.VITE_GATEWAY_URL || 'http://localhost:8080').replace(/\/$/, '');
 export const EXPLAIN_TIMEOUT_MS = 300_000;
 export type RagSource = { text: string; source: string; score: number; page?: number | null };
+/** One of the five audio models, exactly as the audio-engine reported it. */
+export type AgentModel = { model_key: string; model_name: string; prediction_label: 'Normal' | 'Abnormal'; score: number;
+  score_type?: string | null; threshold: number; label_rule?: string | null; selected_by_benchmark?: boolean };
 export type Explanation = {
-  audio_result?: { prediction_label?: string; confidence?: number; model_name?: string } | null;
+  audio_result?: { status: 'ok' | 'unavailable'; simulated?: boolean; models: AgentModel[]; selected_model_key?: string | null;
+    selection_rule?: string | null; unavailable_reason?: string | null; duration_s?: number | null } | null;
   rag_output?: { sources?: RagSource[]; num_sources?: number } | null;
-  clinical_reasoning?: { clinical_summary?: string; reasoning?: string; recommendations?: string[]; confidence_assessment?: string; disclaimer?: string } | null;
-  best_model?: BestModel | null;
-  all_models?: { model_key?: string; model_name?: string; prediction_label?: string; score?: number; threshold?: number }[];
+  /** report_status: ok = real LLM answer that passed the guardrails; no_llm = MOCK_LLM (results + passages only);
+   *  unavailable = no report (nothing is invented). */
+  clinical_reasoning?: { report_status: 'ok' | 'no_llm' | 'unavailable'; llm_used: boolean; unavailable_reason?: string | null;
+    clinical_summary?: string; recommendations?: string[]; guideline_references?: string[]; disclaimer?: string;
+    guardrail_notes?: string[] } | null;
+  simulated?: boolean;
+  banner?: string | null;
+  llm_model?: string | null;
   errors?: string[];
 };
-export type BestModel = { model_key?: string; model_name?: string; runtime?: string; score: number; threshold: number;
-  label_rule?: string; prediction: number; prediction_label: string; selection?: string; onnx_sha256?: string;
-  cv_test_metrics?: Record<string, number> | null };
-/** True when the reasoning agent got no LLM answer and returned its built-in template instead. */
-export const isLlmFallback = (e: Explanation) => (e.errors ?? []).some(x => x.startsWith('reasoning_llm_fallback'));
 export async function explainFile(file: File, question: string, signal?: AbortSignal): Promise<Explanation> {
   const body = new FormData(); body.append('file', file); body.append('user_prompt', question);
   const ctrl = new AbortController();

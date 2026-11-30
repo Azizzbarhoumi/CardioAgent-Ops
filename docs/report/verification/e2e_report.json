@@ -1159,8 +1159,8 @@
   },
   {
     "check": "svm_linear analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
-    "got": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
+    "expected": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
+    "got": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
     "ok": true
   },
   {
@@ -1183,8 +1183,8 @@
   },
   {
     "check": "svm_rbf analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
-    "got": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
+    "expected": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
+    "got": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
     "ok": true
   },
   {
@@ -1207,8 +1207,8 @@
   },
   {
     "check": "decision_tree analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
-    "got": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
+    "expected": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
+    "got": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
     "ok": true
   },
   {
@@ -1231,8 +1231,8 @@
   },
   {
     "check": "cnn_custom analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
-    "got": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
+    "expected": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
+    "got": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
     "ok": true
   },
   {
@@ -1255,8 +1255,8 @@
   },
   {
     "check": "vgg16_transfer analysis link = API",
-    "expected": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
-    "got": "http://localhost:5000/#/experiments/2/runs/acf223b390f847daacc4ab3b57e6ddea",
+    "expected": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
+    "got": "http://localhost:5000/#/experiments/2/runs/8ac15ed15b714323b2a7066e31efc5a3",
     "ok": true
   },
   {
@@ -1328,19 +1328,19 @@
   {
     "check": "audio advanced",
     "expected": "> 1 s",
-    "got": "2.21",
+    "got": "2.13",
     "ok": true
   },
   {
     "check": "playhead moved",
     "expected": "> 0",
-    "got": "17.012",
+    "got": "16.44",
     "ok": true
   },
   {
     "check": "playhead position = audio time",
-    "expected": "17.03",
-    "got": "17.01",
+    "expected": "16.45",
+    "got": "16.44",
     "ok": true
   },
   {

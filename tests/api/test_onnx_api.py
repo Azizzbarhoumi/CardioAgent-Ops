@@ -1,5 +1,5 @@
-"""The ONNX best model (cardio_model.onnx) equals the scikit-learn SVM (RBF) on every golden WAV,
-and /analyze_onnx serves it."""
+"""cardio_model.onnx (VGG16, selected by recall) equals the Keras model on every golden WAV; the SVM (RBF) export
+(cardio_model_svm_rbf.onnx) equals scikit-learn; /analyze_onnx serves the selected one."""
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,23 +20,33 @@ from audio_engine.preprocessing.audio import decode_wav  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = sorted((ROOT / "tests/fixtures/golden_v2/wavs").glob("*.wav"))
 META = json.loads((ARTIFACTS / "cardio_model.json").read_text(encoding="utf-8"))
+SVM_META = json.loads((ARTIFACTS / "cardio_model_svm_rbf.json").read_text(encoding="utf-8"))
 
 
-def test_meta_describes_the_selected_best_model():
-    assert META["model_key"] == "svm_rbf"
-    assert META["threshold"] == 0.0 and META["label_rule"] == "decision_score > 0"
+def test_selected_model_is_vgg16_by_recall():
+    assert META["model_key"] == "vgg16_transfer" and META["input_kind"] == "vgg16_image"
+    assert "highest mean test recall" in META["selection"]
     assert META["equivalence_check"]["same_labels"] is True
+    assert META["equivalence_check"]["max_abs_diff"] <= META["equivalence_check"]["tolerance_abs"]
+
+
+def test_vgg16_onnx_matches_keras_on_golden_wavs():
+    """Values recorded by the export script (Keras run at export time) vs ONNX Runtime now."""
+    model = OnnxBestModel()
+    for row in META["equivalence_check"]["per_wav"]:
+        got = model.predict((ROOT / "tests/fixtures/golden_v2/wavs" / row["wav"]).read_bytes())
+        assert got["score"] == pytest.approx(row["keras"], abs=1e-4), row["wav"]
+        assert got["prediction"] == row["label_keras"]
 
 
 @pytest.mark.parametrize("wav", GOLDEN, ids=lambda p: p.name)
-def test_onnx_matches_sklearn_on_golden_wavs(wav):
-    sk = joblib.load(ROOT / META["source_file"])
+def test_svm_rbf_onnx_matches_sklearn(wav):
+    sk = joblib.load(ROOT / SVM_META["source_file"])
     audio = decode_wav(wav.read_bytes())
     expected = float(sk.decision_function(extract_tabular_features(audio.signal, audio.sample_rate).reshape(1, -1))[0])
-    got = OnnxBestModel().predict(audio)
+    got = OnnxBestModel(ARTIFACTS / "cardio_model_svm_rbf.onnx", ARTIFACTS / "cardio_model_svm_rbf.json").predict(audio)
     assert got["score"] == pytest.approx(expected, abs=1e-4)
     assert got["prediction"] == int(expected > 0)
-    assert got["runtime"] == "onnxruntime"
 
 
 def _client(model=None):
@@ -52,8 +62,10 @@ def test_analyze_onnx_endpoint():
     r = _client().post("/analyze_onnx", files={"file": (wav.name, wav.read_bytes(), "audio/wav")})
     assert r.status_code == 200
     body = r.json()
-    assert body["model_name"] == "SVM (RBF)" and body["prediction_label"] in {"Normal", "Abnormal"}
-    assert np.isfinite(body["score"]) and body["cv_test_metrics"]["balanced_accuracy"] > 0.5
+    assert body["model_key"] == "vgg16_transfer" and body["prediction_label"] in {"Normal", "Abnormal"}
+    assert 0.0 <= body["score"] <= 1.0 and np.isfinite(body["score"])
+    meta = _client().get("/onnx_model").json()
+    assert meta["loaded"] and meta["meta"]["model_key"] == "vgg16_transfer"
 
 
 def test_analyze_onnx_rejects_non_wav_and_reports_missing_model(tmp_path):
