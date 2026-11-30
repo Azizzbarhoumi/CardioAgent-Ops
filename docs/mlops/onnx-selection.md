@@ -5,6 +5,14 @@
 **Source:** MLflow experiment `audio_benchmark`, child fold runs (folds 1, 2, 3) of each parent run, metric
 `test_recall`; mean and sample std (ddof = 1) over the 3 folds. Computed on 2026-11-30, not from memory.
 
+## Which benchmark
+
+- **v3 is the benchmark the app serves** (`audio_engine/artifacts/models/model_manifest.json`,
+  `benchmark_version: v3`) and the one used for this selection.
+- **v2 is superseded**: its PhysioNet labels were inverted (fixed in v3, split manifest
+  `Data/processed/splits/v3_labels_fixed`). Its runs stay in MLflow, tagged `benchmark_version = v2`, and are
+  not deleted, so the history stays visible.
+
 ## Benchmark v3 (labels fixed; the benchmark the app serves)
 
 | Rank | Model | Test recall | Specificity | Balanced accuracy | ROC AUC | Parent run |
@@ -19,11 +27,17 @@
 std (0.037 and 0.055), so by recall they are tied. SVM (RBF) has the higher balanced accuracy (0.812 vs 0.780)
 and ROC AUC (0.895 vs 0.856); VGG16 has the lower specificity (0.676: about 1 in 3 normal recordings flagged).
 
-## Benchmark v2 (for the record)
+## Benchmark v2 (superseded, kept for the record)
 
-v2 ranks SVM (RBF) first (recall 0.855 ± 0.006, balanced accuracy 0.859, AUC 0.924), then decision tree
-(0.825 ± 0.065), VGG16 (0.778 ± 0.047), SVM (linear) (0.766 ± 0.033), CNN (0.708 ± 0.048). v2 was trained with the
-PhysioNet labels that were later found inverted (see the v3 label fix), so v3 is used for the selection.
+v2 was computed with **inverted PhysioNet labels**, so its numbers are not used. For the record it ranks:
+
+| Rank | Model | Test recall | Balanced accuracy | ROC AUC |
+|---|---|---|---|---|
+| 1 | SVM (RBF) | 0.855 ± 0.006 | 0.859 ± 0.013 | 0.924 ± 0.004 |
+| 2 | Decision tree | 0.825 ± 0.065 | 0.830 ± 0.003 | 0.877 ± 0.024 |
+| 3 | VGG16 transfer | 0.778 ± 0.047 | 0.826 ± 0.004 | 0.895 ± 0.001 |
+| 4 | SVM (linear) | 0.766 ± 0.033 | 0.793 ± 0.004 | 0.862 ± 0.006 |
+| 5 | CNN | 0.708 ± 0.048 | 0.835 ± 0.009 | 0.911 ± 0.011 |
 
 ## Decision
 
@@ -40,3 +54,11 @@ PhysioNet labels that were later found inverted (see the v3 label fix), so v3 is
 
 Reproduce: `python -m audio_engine.export.export_vgg16_onnx` and `python -m audio_engine.export.export_onnx`
 (both need the analysis API on :8000 for the CV metrics, and MLflow behind it).
+
+## Which LLM produced the explanation results quoted with this change
+
+The Explain end-to-end run on 2026-11-30 (`frontend/e2e/explain.spec.ts`) used the Ollama model
+**`cardio-qwen-7b`**: `qwen2.5:7b-instruct` (Q4_K_M, 7.6B) pulled from the Ollama library on 2026-11-29 and
+registered with this project's Modelfile (system prompt only). It is the **base** model: **not fine-tuned**,
+and **not** the colleague's GGUF (`llm_finetuning/export/ollama/Qwen2.5-7B-Instruct.Q4_K_M.gguf`), which had not
+been imported yet. The e2e test prints the model name returned by `/explain` (`llm_model`).

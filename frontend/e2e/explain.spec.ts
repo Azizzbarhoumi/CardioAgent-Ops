@@ -23,7 +23,12 @@ test('explain panel: five separate results, real LLM report or explicit unavaila
   const resp = page.waitForResponse(r => r.url().endsWith('/explain') && r.request().method() === 'POST', { timeout: 320_000 });
   await panel.getByTestId('explain-run').click();
   await expect(panel.getByRole('status')).toBeVisible();
-  expect((await resp).status()).toBe(200);
+  const response = await resp;
+  expect(response.status()).toBe(200);
+  // Record which LLM produced this run, so no result is attributed to the wrong model.
+  const body = await response.json();
+  test.info().annotations.push({ type: 'llm_model', description: String(body.llm_model ?? 'none (report not generated)') });
+  console.log(`[explain e2e] llm_model=${body.llm_model ?? 'none'} report_status=${body.clinical_reasoning?.report_status}`);
   await expect(panel.getByTestId('explain-result')).toBeVisible({ timeout: 30_000 });
   // Five separate results, exactly one marked as selected by the benchmark, never a verdict.
   const rows = panel.getByTestId('explain-models').locator('tr');

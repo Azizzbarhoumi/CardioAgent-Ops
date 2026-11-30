@@ -10,7 +10,7 @@
 endobj
 4 0 obj
 <<
-/Length 8649
+/Length 8786
 >>
 stream
 0.5670000000000001 w
@@ -30,7 +30,7 @@ BT
 9.7749999999999986 TL
 0.353 0.392 0.471 rg
 45.354330708661422 777.8950393700787345 Td
-(Generated 11/30/2026, 11:08:46 PM) Tj
+(Generated 11/30/2026, 11:40:30 PM) Tj
 ET
 BT
 /F1 10 Tf
@@ -259,14 +259,14 @@ BT
 12.0749999999999993 TL
 0.118 0.149 0.22 rg
 45.354330708661422 536.5192913385826614 Td
-(All five models independently classified the heart sound as abnormal, indicating potential issues that may) Tj
+(The five independent models have all classified the heart sound as abnormal, indicating potential issues such) Tj
 ET
 BT
 /F1 10.5 Tf
 12.0749999999999993 TL
 0.118 0.149 0.22 rg
 45.354330708661422 524.0185039370078357 Td
-(require further clinical evaluation.) Tj
+(as valve disease or other cardiac conditions.) Tj
 ET
 BT
 /F2 10.5 Tf
@@ -280,127 +280,134 @@ BT
 11.5 TL
 0.118 0.149 0.22 rg
 45.354330708661422 492.4065354330709283 Td
-(- A clinician should perform a thorough auscultation to confirm the findings.) Tj
+(- Further evaluation through echocardiography is recommended to confirm the findings and assess the severity of) Tj
 ET
 BT
 /F1 10 Tf
 11.5 TL
 0.118 0.149 0.22 rg
-45.354330708661422 478.233307086614218 Td
-(- Consider an echocardiogram to evaluate valve function and assess parameters such as mean pressure gradient,) Tj
+45.354330708661422 480.5010236220472848 Td
+(any potential valve disease or other cardiac conditions.) Tj
 ET
 BT
 /F1 10 Tf
 11.5 TL
 0.118 0.149 0.22 rg
 45.354330708661422 466.3277952755905744 Td
-(peak transvalvular velocity \(Vmax\), and effective AVA, given the limitations of calculating AVA.) Tj
+(- Consideration should be given to measuring parameters such as mean pressure gradient, peak transvalvular) Tj
 ET
 BT
 /F1 10 Tf
 11.5 TL
 0.118 0.149 0.22 rg
-45.354330708661422 452.1545669291338641 Td
-(- If necessary, further complementary imaging modalities may be recommended for a comprehensive assessment.) Tj
+45.354330708661422 454.4222834645669877 Td
+(velocity \(Vmax\), and effective AVA for a more accurate assessment.) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.118 0.149 0.22 rg
+45.354330708661422 440.2490551181102774 Td
+(- Consultation with a cardiologist for auscultation and echocardiography is advised.) Tj
 ET
 BT
 /F2 12.5 Tf
 14.3749999999999982 TL
 0.082 0.251 0.651 rg
-45.354330708661422 427.096299212598467 Td
+45.354330708661422 415.1907874015748803 Td
 (Guideline passages used) Tj
 ET
 0.82 0.85 0.91 RG
-45.354330708661422 421.2852755905511799 m
-549.9212598425197029 421.2852755905511799 l
+45.354330708661422 409.3797637795275932 m
+549.9212598425197029 409.3797637795275932 l
 S
 BT
 /F2 9.5 Tf
 10.9249999999999989 TL
 0.039 0.067 0.133 rg
-45.354330708661422 403.7331496062992073 Td
+45.354330708661422 391.8276377952756206 Td
 ([1] ESC 2025.pdf \(similarity 0.668\)) Tj
 ET
 BT
 /F1 9 Tf
 10.3499999999999996 TL
 0.275 0.325 0.431 rg
-45.354330708661422 391.4818110236220718 Td
+45.354330708661422 379.5762992125984852 Td
 (should be considered \( Recommendation Table 11 \). ESC Guidelines 4689 Table 9 Echocardiographic pitfalls, robust) Tj
 ET
 BT
 /F1 9 Tf
 10.3499999999999996 TL
 0.275 0.325 0.431 rg
-45.354330708661422 380.7668503937007927 Td
+45.354330708661422 368.861338582677206 Td
 (measures, and complementary multimodality imaging parameters in multiple or mixed valvular heart disease) Tj
 ET
 BT
 /F2 9.5 Tf
 10.9249999999999989 TL
 0.039 0.067 0.133 rg
-45.354330708661422 363.9063779527558609 Td
+45.354330708661422 352.0008661417322742 Td
 ([2] ESC 2025.pdf \(similarity 0.641\)) Tj
 ET
 BT
 /F1 9 Tf
 10.3499999999999996 TL
 0.275 0.325 0.431 rg
-45.354330708661422 351.6550393700787254 Td
+45.354330708661422 339.7495275590551387 Td
 (mize medical treatment before and after valve intervention. Current European recommendations for the echocardiographic) Tj
 ET
 BT
 /F1 9 Tf
 10.3499999999999996 TL
 0.275 0.325 0.431 rg
-45.354330708661422 340.9400787401574462 Td
+45.354330708661422 329.0345669291338027 Td
 (grading of AS rely on measurement of the mean pressure gradient \(most robust parameter\), peak transvalvular velocity) Tj
 ET
 BT
 /F1 9 Tf
 10.3499999999999996 TL
 0.275 0.325 0.431 rg
-45.354330708661422 330.225118110236167 Td
+45.354330708661422 318.3196062992126372 Td
 (\(Vmax\), and effective AVA. Although AVA is theoretically the ideal parameter for assessing severity, there are numerous) Tj
 ET
 BT
 /F1 9 Tf
 10.3499999999999996 TL
 0.275 0.325 0.431 rg
-45.354330708661422 319.5101574803148878 Td
+45.354330708661422 307.604645669291358 Td
 (technical limitations associated with its calculation.) Tj
 ET
 BT
 /F2 9.5 Tf
 10.9249999999999989 TL
 0.039 0.067 0.133 rg
-45.354330708661422 302.649685039369956 Td
+45.354330708661422 290.7441732283464262 Td
 ([3] ESC 2025.pdf \(similarity 0.629\)) Tj
 ET
 BT
 /F1 9 Tf
 10.3499999999999996 TL
 0.275 0.325 0.431 rg
-45.354330708661422 290.3983464566928205 Td
+45.354330708661422 278.4928346456692907 Td
 (Continued ESC Guidelines 4657 Indications for myocardial revascularization) Tj
 ET
 0.82 0.85 0.91 RG
-45.354330708661422 271.2474803149605123 m
-549.9212598425197029 271.2474803149605123 l
+45.354330708661422 259.3419685039369256 m
+549.9212598425197029 259.3419685039369256 l
 S
 BT
 /F1 8.5 Tf
 9.7749999999999986 TL
 0.353 0.392 0.471 rg
-45.354330708661422 254.6477952755905108 Td
-(This information is provided for educational purposes only and should not replace professional medical advice or diagnosis. The) Tj
+45.354330708661422 242.7422834645668672 Td
+(This information is provided for educational purposes only and should not be used as a medical device or for diagnosing conditions.) Tj
 ET
 BT
 /F1 8.5 Tf
 9.7749999999999986 TL
 0.353 0.392 0.471 rg
-45.354330708661422 244.5281102362204138 Td
-(models are not intended as a medical device and do not provide a definitive diagnosis.) Tj
+45.354330708661422 232.6225984251968839 Td
+(Always consult a healthcare professional for further evaluation and treatment.) Tj
 ET
 BT
 /F1 8 Tf
@@ -581,7 +588,7 @@ endobj
 19 0 obj
 <<
 /Producer (jsPDF 2.5.2)
-/CreationDate (D:20261130230846+01'00')
+/CreationDate (D:20261130234030+01'00')
 >>
 endobj
 20 0 obj
@@ -595,33 +602,33 @@ endobj
 xref
 0 21
 0000000000 65535 f 
-0000008853 00000 n 
-0000010670 00000 n 
+0000008990 00000 n 
+0000010807 00000 n 
 0000000015 00000 n 
 0000000152 00000 n 
-0000008910 00000 n 
-0000009035 00000 n 
-0000009165 00000 n 
-0000009298 00000 n 
+0000009047 00000 n 
+0000009172 00000 n 
+0000009302 00000 n 
 0000009435 00000 n 
-0000009558 00000 n 
-0000009687 00000 n 
-0000009819 00000 n 
-0000009955 00000 n 
-0000010083 00000 n 
-0000010210 00000 n 
-0000010339 00000 n 
-0000010472 00000 n 
-0000010574 00000 n 
-0000010918 00000 n 
-0000011004 00000 n 
+0000009572 00000 n 
+0000009695 00000 n 
+0000009824 00000 n 
+0000009956 00000 n 
+0000010092 00000 n 
+0000010220 00000 n 
+0000010347 00000 n 
+0000010476 00000 n 
+0000010609 00000 n 
+0000010711 00000 n 
+0000011055 00000 n 
+0000011141 00000 n 
 trailer
 <<
 /Size 21
 /Root 20 0 R
 /Info 19 0 R
-/ID [ <9DD28AF837DE384AE948DA9AB5C4074A> <9DD28AF837DE384AE948DA9AB5C4074A> ]
+/ID [ <9AC1DC31F3521FC2E704097AA930CE05> <9AC1DC31F3521FC2E704097AA930CE05> ]
 >>
 startxref
-11108
+11245
 %%EOF

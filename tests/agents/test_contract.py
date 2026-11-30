@@ -208,3 +208,17 @@ def test_guardrail_keeps_only_retrieved_citations_and_adds_disclaimer(monkeypatc
     assert r.explanation.guideline_references == ["[1] ESC 2025.pdf"]
     assert r.explanation.disclaimer
     assert any("dropped citation" in n for n in r.notes)
+
+
+# carried over from the removed test_onnx_best_model.py ------------------------------------------------------
+def test_prompt_contains_the_retrieved_passages(monkeypatch):
+    prompt = build_reasoning_prompt(_audio(monkeypatch), RAG, "What do the ESC guidelines say?")
+    assert "[1] ESC 2025.pdf" in prompt and "Echocardiography is the key diagnostic tool." in prompt
+    assert "[2] Auscultation.pdf" in prompt
+
+
+def test_graph_state_keeps_keys_the_next_agents_read():
+    from agents.state.agent_state import AgentState
+
+    for k in ("audio_result", "rag_context_obj", "reasoning_report", "errors", "trace"):
+        assert k in AgentState.__annotations__, k  # LangGraph drops undeclared keys between nodes
