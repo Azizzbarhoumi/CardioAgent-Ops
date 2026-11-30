@@ -110,5 +110,18 @@ def build_reasoning_prompt(
         f"Five independent model results (each stands on its own):\n{format_models(audio_result)}\n{selection}\n"
         f"User question: {patient_context or 'None provided'}\n\n"
         f"Retrieved guideline passages (cite only these, by number):\n{excerpts}\n\n"
+        f"How to write `summary`: start with this sentence, translated if needed and otherwise unchanged:\n"
+        f"\"{opening_sentence(audio_result, lang)}\"\n"
+        f"Then explain, from the passages only, what a clinician would do to confirm or rule out a heart murmur. "
+        f"Do not count, group or compare the models, and do not name a condition the recording has.\n\n"
         f"Respond strictly with JSON in {target_lang}."
     )
+
+
+def opening_sentence(audio_result: AudioAnalysisResult, lang: str = "en") -> str:
+    """The five results as one plain sentence, model by model, so the LLM does not summarise them as a vote."""
+    if lang == "fr":
+        parts = "; ".join(f"{m.model_name} : {'Anormal' if m.prediction_label == 'Abnormal' else 'Normal'}" for m in audio_result.models)
+        return f"Chaque modèle analyse l'enregistrement seul : {parts}."
+    parts = "; ".join(f"{m.model_name}: {m.prediction_label}" for m in audio_result.models)
+    return f"Each model reads the recording on its own: {parts}."

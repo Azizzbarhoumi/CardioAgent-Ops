@@ -244,3 +244,15 @@ def test_guardrail_rejects_vote_counts_and_pooled_inference(monkeypatch, text):
 ])
 def test_guardrail_allows_per_model_descriptions(monkeypatch, text):
     assert _check(monkeypatch, text).ok, _check(monkeypatch, text).violations
+
+
+def test_opening_sentence_lists_each_model_and_passes_the_guardrail(monkeypatch):
+    from agents.prompts.templates import opening_sentence
+
+    a = _audio(monkeypatch)
+    for lang in ("en", "fr"):
+        s = opening_sentence(a, lang)
+        for m in a.models:
+            assert m.model_name in s
+        assert _check(monkeypatch, s).ok, (lang, _check(monkeypatch, s).violations)
+    assert opening_sentence(a, "en") in build_reasoning_prompt(a, RAG, "What does it mean?")
