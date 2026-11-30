@@ -120,10 +120,13 @@ services:
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
     environment:
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
-      # Base model pulled from the Ollama library: NOT fine-tuned.
-      # OLLAMA_USE_GGUF=true imports llm_finetuning/export/ollama/*.gguf instead (provenance unverified).
-      OLLAMA_USE_GGUF: ${OLLAMA_USE_GGUF:-false}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
+      # Default: the colleague-provided GGUF, mounted read-only from llm_finetuning/export/ollama/ (not in git,
+      # not in the image), SHA-256 checked before import; provenance unconfirmed (docs/mlops/llm-model-card.md).
+      # Base model instead: OLLAMA_USE_GGUF=false, OLLAMA_MODEL=qwen2.5-7b-instruct-base and LLM_MODEL_NOTE set to
+      # "base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned" (pulls {OLLAMA_BASE_MODEL} from the Ollama library).
+      OLLAMA_USE_GGUF: ${OLLAMA_USE_GGUF:-true}
+      GGUF_SHA256: ${GGUF_SHA256:-9099664104a908b7cf3cb08d86e7c0a23868d477d0e7555c1b2f0483722e94e2}
       OLLAMA_BASE_MODEL: ${OLLAMA_BASE_MODEL:-qwen2.5:7b-instruct}
     volumes:
       - ollama_data:/root/.ollama
@@ -141,11 +144,11 @@ services:
     environment:
       AUDIO_ENGINE_URL: http://audio-engine:8000
       OLLAMA_BASE_URL: http://llm-server:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
-      LLM_MODEL_NAME: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
-      LLM_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
+      LLM_MODEL_NAME: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
+      LLM_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
       # Shown in every /explain response next to llm_model, so no result is attributed to a fine-tune it is not.
-      LLM_MODEL_NOTE: ${LLM_MODEL_NOTE:-base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned}
+      LLM_MODEL_NOTE: ${LLM_MODEL_NOTE:-colleague-provided GGUF, Qwen2.5-7B-Instruct Q4_K_M; provenance unconfirmed (no fine-tune metadata or training records found)}
       # CPU 7B: model load ~20 s + prompt eval of the RAG context; 15 s made the LLM silently fall back
       AGENT_HTTP_TIMEOUT_S: ${AGENT_HTTP_TIMEOUT_S:-240}
       RAG_VECTOR_STORE: chroma

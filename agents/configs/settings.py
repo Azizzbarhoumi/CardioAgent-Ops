@@ -29,7 +29,7 @@ class AgentConfig(BaseModel):
     )
     mock_llm: bool = Field(default_factory=lambda: _env_bool("MOCK_LLM", False))
     llm_model_note: str = Field(
-        default_factory=lambda: os.getenv("LLM_MODEL_NOTE", "base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned")
+        default_factory=lambda: os.getenv("LLM_MODEL_NOTE", "colleague-provided GGUF, Qwen2.5-7B-Instruct Q4_K_M; provenance unconfirmed (no fine-tune metadata or training records found)")
     )
     mlflow_tracking_uri: str = Field(
         default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
