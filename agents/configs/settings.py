@@ -28,6 +28,9 @@ class AgentConfig(BaseModel):
         default_factory=lambda: os.getenv("OLLAMA_MODEL") or os.getenv("LLM_MODEL_NAME", "cardio-qwen")
     )
     mock_llm: bool = Field(default_factory=lambda: _env_bool("MOCK_LLM", False))
+    llm_model_note: str = Field(
+        default_factory=lambda: os.getenv("LLM_MODEL_NOTE", "base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned")
+    )
     mlflow_tracking_uri: str = Field(
         default_factory=lambda: os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
     )

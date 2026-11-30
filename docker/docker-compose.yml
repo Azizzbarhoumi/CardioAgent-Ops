@@ -120,8 +120,10 @@ services:
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
     environment:
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
-      # Pulled only when the fine-tuned GGUF is absent from llm_finetuning/export/ollama.
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
+      # Base model pulled from the Ollama library: NOT fine-tuned.
+      # OLLAMA_USE_GGUF=true imports llm_finetuning/export/ollama/*.gguf instead (provenance unverified).
+      OLLAMA_USE_GGUF: ${OLLAMA_USE_GGUF:-false}
       OLLAMA_BASE_MODEL: ${OLLAMA_BASE_MODEL:-qwen2.5:7b-instruct}
     volumes:
       - ollama_data:/root/.ollama
@@ -139,9 +141,11 @@ services:
     environment:
       AUDIO_ENGINE_URL: http://audio-engine:8000
       OLLAMA_BASE_URL: http://llm-server:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
-      LLM_MODEL_NAME: ${OLLAMA_MODEL:-cardio-qwen}
-      LLM_MODEL: ${OLLAMA_MODEL:-cardio-qwen}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
+      LLM_MODEL_NAME: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
+      LLM_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-base}
+      # Shown in every /explain response next to llm_model, so no result is attributed to a fine-tune it is not.
+      LLM_MODEL_NOTE: ${LLM_MODEL_NOTE:-base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned}
       # CPU 7B: model load ~20 s + prompt eval of the RAG context; 15 s made the LLM silently fall back
       AGENT_HTTP_TIMEOUT_S: ${AGENT_HTTP_TIMEOUT_S:-240}
       RAG_VECTOR_STORE: chroma

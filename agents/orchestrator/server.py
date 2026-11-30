@@ -77,6 +77,7 @@ async def handle_run_pipeline(
             simulated=simulated,
             banner=SIMULATED_BANNER if simulated else None,
             llm_model=AgentConfig().llm_model if clinical.llm_used else None,
+            llm_model_note=AgentConfig().llm_model_note if clinical.llm_used else None,
             errors=result.get("errors", []),
         )
     except Exception as exc:

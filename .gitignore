@@ -23,6 +23,7 @@ frontend/playwright-report/
 *.wav
 *.onnx
 !audio_engine/artifacts/cardio_model.onnx
+!audio_engine/artifacts/cardio_model_svm_rbf.onnx
 *.gguf
 *.safetensors
 *.pt
@@ -67,3 +68,7 @@ design-demos/shots/
 frontend/test-results/
 frontend/e2e/screenshots/
 frontend/tsconfig.tsbuildinfo
+
+# Local assistant tooling (never committed)
+.claude/
+CLAUDE.md

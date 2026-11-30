@@ -98,4 +98,5 @@ class PipelineOutput(BaseModel):
     simulated: bool = False
     banner: str | None = None
     llm_model: str | None = None
+    llm_model_note: str | None = None
     errors: list[str] = Field(default_factory=list)

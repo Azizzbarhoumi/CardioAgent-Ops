@@ -50,6 +50,7 @@ export type Explanation = {
   simulated?: boolean;
   banner?: string | null;
   llm_model?: string | null;
+  llm_model_note?: string | null;
   errors?: string[];
 };
 export async function explainFile(file: File, question: string, signal?: AbortSignal): Promise<Explanation> {

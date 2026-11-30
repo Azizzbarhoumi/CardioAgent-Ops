@@ -93,7 +93,7 @@ export function ExplainPanel({ file }: { file: File }) {
       {rep?.report_status === 'unavailable' && <div className="alert warning" role="status" data-testid="explain-report-unavailable">
         {t('explain.reportUnavailable')}{rep.unavailable_reason ? ` (${rep.unavailable_reason})` : ''}</div>}
       {rep?.report_status === 'no_llm' && <div className="alert warning" role="status" data-testid="explain-no-llm">{t('explain.noLlm')}</div>}
-      {rep?.report_status === 'ok' && <p className="explain-meta mono">{t('explain.meta', { s: (state.ms / 1000).toFixed(0), n: sources.length })}{r.llm_model ? ` · ${r.llm_model}` : ''}</p>}
+      {rep?.report_status === 'ok' && <p className="explain-meta mono">{t('explain.meta', { s: (state.ms / 1000).toFixed(0), n: sources.length })}{r.llm_model ? ` · ${r.llm_model}` : ''}{r.llm_model_note ? ` (${r.llm_model_note})` : ''}</p>}
       {rep && rep.report_status !== 'unavailable' && rep.clinical_summary && <div className="explain-block">
         <h3>{t('explain.summary')}</h3>
         <p data-testid="explain-summary" style={{ whiteSpace: 'pre-line' }}>{rep.clinical_summary}</p>

@@ -67,7 +67,7 @@ export async function buildReportPdf(file: string, question: string, r: Explanat
   if (!c || c.report_status === 'unavailable') para(`${L.unavailable} ${c?.unavailable_reason ?? ''}`, 10, 'bold', red);
   else {
     if (c.report_status === 'no_llm') para(L.noLlm, 9.5, 'bold', red);
-    if (r.llm_model && c.llm_used) para(`LLM: ${r.llm_model}`, 8.5, 'normal', [90, 100, 120], 1);
+    if (r.llm_model && c.llm_used) para(`LLM: ${r.llm_model}${r.llm_model_note ? ` (${r.llm_model_note})` : ''}`, 8.5, 'normal', [90, 100, 120], 1);
     para(c.clinical_summary ?? '', 10.5);
     if (c.recommendations?.length) {
       para(L.steps, 10.5, 'bold', [10, 17, 34], 1);
