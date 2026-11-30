@@ -1,10 +1,11 @@
 # ──────────────────────────────────────────────
-# Service 1: llm-server (Ollama). Serves the QLoRA fine-tuned GGUF when it is
-# exported to llm_finetuning/export/ollama, otherwise a pulled base model.
+# Service 1: llm-server (Ollama). Default: the base model pulled from the Ollama library.
+# OLLAMA_USE_GGUF=true imports the colleague's GGUF mounted at /models (never copied into the image).
 # ──────────────────────────────────────────────
 FROM ollama/ollama:0.12.6
 
 COPY docker/llm-server/Modelfile /opt/cardio/Modelfile
+COPY docker/llm-server/Modelfile.gguf /opt/cardio/Modelfile.gguf
 COPY docker/llm-server/entrypoint.sh /opt/cardio/entrypoint.sh
 RUN sed -i 's/\r$//' /opt/cardio/entrypoint.sh && chmod +x /opt/cardio/entrypoint.sh
 
