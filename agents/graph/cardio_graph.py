@@ -76,6 +76,9 @@ async def run_pipeline(
         "errors": [],
     }
     # LangGraph's invoke returns the final state
-    result = app.invoke(initial_state)
+    # Run the synchronous graph in a worker thread so /health keeps answering during a long LLM call.
+    import asyncio
+
+    result = await asyncio.to_thread(app.invoke, initial_state)
     return dict(result)
 

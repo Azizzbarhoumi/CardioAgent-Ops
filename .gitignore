@@ -25,6 +25,7 @@ frontend/playwright-report/
 !audio_engine/artifacts/cardio_model.onnx
 !audio_engine/artifacts/cardio_model_svm_rbf.onnx
 *.gguf
+!docker/llm-server/Modelfile.gguf
 *.safetensors
 *.pt
 *.pth
