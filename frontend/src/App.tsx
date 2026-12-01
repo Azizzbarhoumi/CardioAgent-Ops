@@ -87,7 +87,7 @@ function Lab() {
           {analysis.warning && <div className="alert warning">{analysis.warning}</div>}
           <TraceDeck analysis={analysis} time={player.time} onSeek={player.url ? player.seek : undefined} />
           <ModelLanes results={analysis.results} analysisUrl={analysis.mlflow_run_url} />
-          {file && <ExplainPanel file={file} />}
+          {file && <ExplainPanel file={file} analysis={analysis} />}
           <PrintLinks analysis={analysis} />
         </> : <div className="state">
           <p className="empty-line">{t('empty')}</p>

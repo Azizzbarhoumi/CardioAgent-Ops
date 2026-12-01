@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { explainFile, GATEWAY_URL, type Explanation } from '../api';
 import { downloadReportPdf } from '../lib/reportPdf';
 import { useI18n } from '../i18n';
+import type { Analysis } from '../types';
 
 type State =
   | { kind: 'idle' }
@@ -15,7 +16,7 @@ const clean = (text: string) => text.replace(/<sup>?[^<]*<\/sup>?/gi, '').replac
 
 /** Optional LLM + RAG explanation (agents profile, through the api-gateway). It lists the five model results
  *  separately (the benchmark-selected one is only marked), the report state, and the retrieved passages. */
-export function ExplainPanel({ file }: { file: File }) {
+export function ExplainPanel({ file, analysis }: { file: File; analysis?: Analysis | null }) {
   const { t, lang } = useI18n();
   const [question, setQuestion] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
@@ -60,7 +61,10 @@ export function ExplainPanel({ file }: { file: File }) {
     title: t('pdf.title'), question: t('pdf.question'), models: t('explain.models'), selected: t('explain.selected'),
     explanation: t('pdf.explanation'), steps: t('explain.recommendations'), sources: t('explain.sources'), warnings: t('pdf.warnings'),
     noLlm: t('explain.noLlm'), unavailable: t('explain.reportUnavailable'), simulated: t('explain.simulated'),
-    disclaimer: t('disclaimer.full'), generated: t('pdf.generated') });
+    disclaimer: t('disclaimer.full'), generated: t('pdf.generated'),
+    signal: t('pdf.signal'), pcgAxis: t('pdf.pcgAxis'), pcgAmplitude: t('pdf.pcgAmplitude'), spectrogram: t('pdf.spectrogram'),
+    normalSide: t('axis.normalSide'), abnormalSide: t('axis.abnormalSide'), threshold: t('card.threshold'), score: t('pdf.score'),
+    reliability: t('pdf.reliability'), reliabilityNote: t('pdf.reliabilityNote'), recall: t('pdf.recall'), specificity: t('pdf.specificity'), na: t('pdf.na') });
 
   return <section className="explain no-print" aria-labelledby="explain-title" data-testid="explain-panel">
     <div className="sec-head">
@@ -114,7 +118,7 @@ export function ExplainPanel({ file }: { file: File }) {
       </div>}
       <div className="explain-foot">
         <button type="button" className="btn sm ghost" data-testid="explain-download" disabled={pdfBusy}
-          onClick={() => { setPdfBusy(true); void downloadReportPdf(file.name, question.trim() || t('explain.defaultQuestion'), r, pdfLabels()).finally(() => setPdfBusy(false)); }}>
+          onClick={() => { setPdfBusy(true); void downloadReportPdf(file.name, question.trim() || t('explain.defaultQuestion'), r, pdfLabels(), analysis).finally(() => setPdfBusy(false)); }}>
           {t('explain.download')}</button>
         <p className="muted explain-disc">{rep?.disclaimer || t('disclaimer.full')}</p>
       </div>
