@@ -1,0 +1,32 @@
+﻿side by side started 2026-12-01T00:31:24.5879007+01:00
+=== qwen2.5-7b-instruct-base
+load_s=19.8 prompt_tokens=73 prompt_tok_s=9 gen_tokens=67 gen_tok_s=3.1 done_reason=stop leaked_special_tokens=False
+plain_answer: A heart murmur is an extra or unusual sound heard during the heartbeat, typically caused by turbulent blood flow that can be due to various conditions such as valve abnormalities. The presence and characteristics of a heart murmur are often evaluated according to the European Society of Cardiology guidelines for the diagnosis and management of valvular heart disease.
+llm_server_mem_after_load: cardioagent-ops-llm-server-1 6.392GiB / 11.68GiB
+json_without_format_flag_valid=False leaked_special_tokens=False
+json_answer: ```json {   "summary": "The five independent models have provided mixed results, with three indicating an abnormality and two suggesting normal heart sounds. The model selected by the benchmark (VGG16) reported a normal result.",   "guideline_references": [     "[1] ESC 2025.pdf"   ],   "recommended_next_steps": [     "Given the mixed results, it is recommended to confirm the findings through echocardiography as per the ESC guidelines. This will help in accurately diagnosing any potential valve disease.",     "Consult a healthcare professional for further evaluation and confirmation."   ],   "disclaimer": "This information is provided for educational purposes only and should not be used as a medical device or to make a diagnosis. Please consult a clinician for further assessment." } ```
+pascal_extra_201104021355.wav ok 73.3 s all pass
+pascal_murmur_197_1308141235553_D.wav ok 50.7 s all pass
+pascal_normal_246_1309199278902_D.wav ok 54.3 s all pass
+pascal_normal_296_1311682952647_A1.wav ok 54.0 s all pass
+physio_training-b_b0001.wav ok 54.7 s all pass
+physio_training-b_b0455.wav ok 54.5 s all pass
+physio_training-c_c0015.wav ok 56.4 s all pass
+physio_training-e_e01899.wav ok 51.0 s all pass
+wrote C:\Users\azizb\Downloads\CardioAgent-Ops\docs\report\verification\llm_e2e_qwen2.5-7b-instruct-base.md
+=== qwen2.5-7b-colleague-gguf-unverified
+load_s=11.8 prompt_tokens=44 prompt_tok_s=23.2 gen_tokens=45 gen_tok_s=9.12 done_reason=stop leaked_special_tokens=False
+plain_answer: A heart murmur is an abnormal sound heard during the heartbeat cycle, often caused by turbulent blood flow or unusual heart valve activity. It can indicate various cardiac conditions but isn't always indicative of serious issues without further investigation.
+llm_server_mem_after_load: cardioagent-ops-llm-server-1 5.922GiB / 11.68GiB
+json_without_format_flag_valid=True leaked_special_tokens=False
+json_answer: {"summary":"Five binary classifiers yield mixed predictions (three abnormal, two normal), with no consensus. The VGG16 model was selected by a benchmark but not in this context a clinical verdict.","guideline_references":["[1] ESC 2025.pdf"],"recommended_next_steps":["Perform an echocardiogram to objectively assess heart valve function and morphology."],"disclaimer":"Educational prototype only. Not a medical device; findings must be confirmed by a cardiologist and transthoracic echocardiography."}
+pascal_extra_201104021355.wav ok 65.5 s all pass
+pascal_murmur_197_1308141235553_D.wav ok 48.9 s all pass
+pascal_normal_246_1309199278902_D.wav ok 49.4 s all pass
+pascal_normal_296_1311682952647_A1.wav ok 47.2 s all pass
+physio_training-b_b0001.wav ok 53.4 s all pass
+physio_training-b_b0455.wav ok 45.7 s all pass
+physio_training-c_c0015.wav ok 54.8 s all pass
+physio_training-e_e01899.wav ok 47.7 s all pass
+wrote C:\Users\azizb\Downloads\CardioAgent-Ops\docs\report\verification\llm_e2e_qwen2.5-7b-colleague-gguf-unverified.md
+side by side finished 2026-12-01T00:48:37.0078133+01:00

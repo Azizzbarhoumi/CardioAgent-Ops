@@ -61,4 +61,6 @@ The Explain end-to-end run on 2026-11-30 (`frontend/e2e/explain.spec.ts`) used t
 **`cardio-qwen-7b`**: `qwen2.5:7b-instruct` (Q4_K_M, 7.6B) pulled from the Ollama library on 2026-11-29 and
 registered with this project's Modelfile (system prompt only). It is the **base** model: **not fine-tuned**,
 and **not** the colleague's GGUF (`llm_finetuning/export/ollama/Qwen2.5-7B-Instruct.Q4_K_M.gguf`), which had not
-been imported yet. The e2e test prints the model name returned by `/explain` (`llm_model`).
+been imported yet. The e2e test prints the model name returned by `/explain` (`llm_model`). Since 2026-12-01 the
+same base model is named `qwen2.5-7b-instruct-base` and labelled "not fine-tuned" (`llm_model_note`); the default
+LLM is now the colleague-provided GGUF (see `docs/mlops/llm-model-card.md`).

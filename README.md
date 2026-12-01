@@ -25,7 +25,8 @@ for the current PASCAL/PhysioNet merge.
 Design, evaluate and deploy an end-to-end medical decision platform that combines:
 
 - audio signal processing and benchmarking of 5 ML/DL algorithms, tracked in MLflow, best model exported to ONNX;
-- a QLoRA fine-tuned open-source LLM (Qwen-2.5-7B-Instruct or Llama-3.1-8B-Instruct) served locally in quantized form;
+- a QLoRA fine-tuned open-source LLM (Qwen-2.5-7B-Instruct or Llama-3.1-8B-Instruct) served locally in quantized form
+  (brief requirement; the GGUF served here has unconfirmed provenance, see "Which LLM" below);
 - a RAG pipeline over ESC clinical guidelines in a vector database;
 - a 3-agent LangGraph network with Pydantic guardrails;
 - automated tests (Pytest, coverage) and a GitHub Actions CI/CD pipeline.
@@ -34,7 +35,7 @@ Design, evaluate and deploy an end-to-end medical decision platform that combine
 
 | # | Service | Role | Code lives in |
 |---|---------|------|---------------|
-| 1 | `llm-server` | Ollama/vLLM serving the quantized fine-tuned LLM | `llm_finetuning/`, `docker/llm-server/` |
+| 1 | `llm-server` | Ollama serving the quantized LLM (default: colleague-provided GGUF, provenance unconfirmed) | `llm_finetuning/`, `docker/llm-server/` |
 | 2 | `vector-db` | Qdrant/ChromaDB for ESC guideline embeddings | `rag_engine/`, `docker/vector-db/` |
 | 3 | `audio-engine` | Preprocessing, benchmark, ONNX inference | `audio_engine/`, `docker/audio-engine/` |
 | 4 | `agent-orchestrator` | LangGraph agents + Pydantic guardrails | `agents/`, `docker/agent-orchestrator/` |
@@ -173,13 +174,38 @@ What `/explain` returns and its limits:
 - RAG citations name the **document only**, with no page numbers: the PDF pages are merged before
   chunking, so the index does not store pages.
 
-On first start `llm-server` serves the QLoRA fine-tuned GGUF if it was exported to
-`llm_finetuning/export/ollama/` (Colab output, not stored in git); otherwise it pulls
-`OLLAMA_BASE_MODEL` (default `qwen2.5:7b-instruct`, about 4.7 GB) once into the `ollama-data`
-volume and registers it as `cardio-qwen`. On a machine with less than 16 GB RAM, set
-`OLLAMA_BASE_MODEL=qwen2.5:1.5b-instruct` in `.env`. The first `/explain` request also indexes
-the ESC guideline PDFs into Chroma and downloads the multilingual embedding model; later
-requests reuse both.
+#### Which LLM
+
+| Ollama name | What it is | How it is selected |
+|---|---|---|
+| `qwen2.5-7b-instruct-gguf-colleague` (**default**) | The colleague-provided GGUF, Qwen2.5-7B-Instruct, Q4_K_M. **Provenance unconfirmed**: no fine-tune metadata in the file and no training records found (`docs/mlops/llm-model-card.md`). | `OLLAMA_USE_GGUF=true` (default) |
+| `qwen2.5-7b-instruct-base` | **Base** Qwen2.5-7B-Instruct, Q4_K_M, pulled from the Ollama library. **Not fine-tuned.** | `OLLAMA_USE_GGUF=false`, `OLLAMA_MODEL=qwen2.5-7b-instruct-base`, `LLM_MODEL_NOTE=base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned` |
+
+Every `/explain` response carries `llm_model` and `llm_model_note`, so a result is never attributed
+to a model it did not come from. Measured on this project's PC (CPU, Docker limited to 12 GB RAM),
+8 golden recordings through the gateway: both models produced a guardrail-compliant report 8/8,
+40 to 70 s per report; details in `docs/report/verification/llm_*` and the model card.
+
+#### The GGUF file (not in git)
+
+The GGUF (4.4 GB) is not stored in git and never copied into an image. Put it here before starting
+the `agents` profile, then check its SHA-256:
+
+```powershell
+Copy-Item <where-you-received-it>\Qwen2.5-7B-Instruct.Q4_K_M.gguf .\llm_finetuning\export\ollama\
+(Get-FileHash .\llm_finetuning\export\ollama\Qwen2.5-7B-Instruct.Q4_K_M.gguf -Algorithm SHA256).Hash.ToLower()
+# expected: 9099664104a908b7cf3cb08d86e7c0a23868d477d0e7555c1b2f0483722e94e2
+```
+
+`llm-server` mounts `llm_finetuning/export/ollama/` read-only, checks the same SHA-256 and imports
+the file into its `ollama-data` volume once (about 20 min on Windows, the copy is slow). If the file
+is missing or the hash differs it imports nothing and stays unhealthy: there is no silent fallback.
+Without the GGUF, use the base model (table above), which `llm-server` pulls once (4.7 GB).
+
+Machine: 7B Q4_K_M needs about 6 GB of RAM for Ollama; give Docker at least 12 GB
+(`%UserProfile%\.wslconfig`: `[wsl2]` then `memory=12GB`) and keep 25 GB of disk free. The first
+`/explain` request also indexes the ESC guideline PDFs into Chroma and downloads the multilingual
+embedding model; later requests reuse both.
 
 ### Legacy Streamlit UI (`legacy` profile)
 

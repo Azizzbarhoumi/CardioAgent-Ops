@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
@@ -11,11 +12,14 @@ import httpx
 def query_ollama(
     prompt: str,
     *,
-    model: str = "cardio-qwen2.5-7b",
+    model: str | None = None,
     base_url: str = "http://localhost:11434",
     timeout_s: float = 30.0,
 ) -> dict[str, Any]:
-    """Send a prompt to the quantized Ollama LLM server and record latency."""
+    """Send a prompt to the quantized Ollama LLM server and record latency.
+
+    The model name comes from OLLAMA_MODEL (the same variable the agents and llm-server read)."""
+    model = model or os.getenv("OLLAMA_MODEL", "qwen2.5-7b-instruct-gguf-colleague")
     started = time.perf_counter()
     with httpx.Client(timeout=timeout_s) as client:
         response = client.post(
