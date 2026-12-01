@@ -248,7 +248,7 @@ cardioagent-ops/
 | Directory | Origin | Purpose / what will be developed |
 |---|---|---|
 | `docker/` | PDF | Docker infrastructure; one Dockerfile per micro-service and `docker-compose.yml`. |
-| `docker/llm-server/` | PDF | Service 1: Ollama or vLLM serving the quantized fine-tuned LLM. |
+| `docker/llm-server/` | PDF | Service 1: Ollama serving the quantized LLM (default: colleague-provided GGUF, provenance unconfirmed; base model selectable). |
 | `docker/vector-db/` | PDF | Service 2: Qdrant or ChromaDB. |
 | `docker/audio-engine/` | PDF | Service 3: Python image with ONNX Runtime and Librosa. |
 | `docker/agent-orchestrator/` | PDF | Service 4: Python image hosting the LangGraph graph and Pydantic guardrails. |

@@ -1,6 +1,6 @@
 """End-to-end LLM check through the api-gateway on real recordings (agents profile must be running).
 
-    python scripts/verify_llm_e2e.py --label cardio-qwen-ft [--wavs N]
+    python scripts/verify_llm_e2e.py --label qwen2.5-7b-instruct-gguf-colleague [--wavs N]
 
 For each recording: POST /explain, then check the output independently of the agent's own guardrails:
 schema, report produced by the LLM, five separate model results, no combined diagnosis, no contradiction of any

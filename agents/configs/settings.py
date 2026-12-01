@@ -25,7 +25,7 @@ class AgentConfig(BaseModel):
         default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
     )
     llm_model: str = Field(
-        default_factory=lambda: os.getenv("OLLAMA_MODEL") or os.getenv("LLM_MODEL_NAME", "cardio-qwen")
+        default_factory=lambda: os.getenv("OLLAMA_MODEL") or os.getenv("LLM_MODEL_NAME", "qwen2.5-7b-instruct-gguf-colleague")
     )
     mock_llm: bool = Field(default_factory=lambda: _env_bool("MOCK_LLM", False))
     llm_model_note: str = Field(

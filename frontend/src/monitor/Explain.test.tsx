@@ -18,7 +18,7 @@ const base = {
   rag_output: { num_sources: 1, sources: [{ text: '**Echocardiography** is recommended', source: 'ESC 2025.pdf', score: 0.654 }] },
   clinical_reasoning: { report_status: 'ok', llm_used: true, clinical_summary: 'SVM (RBF) reports Normal; SVM (linear) reports Abnormal.',
     recommendations: ['Confirm with a clinician'], guideline_references: ['[1] ESC 2025.pdf'], disclaimer: 'Educational use only.' },
-  simulated: false, banner: null, llm_model: 'cardio-qwen', errors: [],
+  simulated: false, banner: null, llm_model: 'qwen2.5-7b-instruct-gguf-colleague', errors: [],
 };
 const renderPanel = () => render(<I18nProvider><ExplainPanel file={file} /></I18nProvider>);
 const runWith = async (body: unknown) => {
