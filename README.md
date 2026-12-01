@@ -25,7 +25,8 @@ for the current PASCAL/PhysioNet merge.
 Design, evaluate and deploy an end-to-end medical decision platform that combines:
 
 - audio signal processing and benchmarking of 5 ML/DL algorithms, tracked in MLflow, best model exported to ONNX;
-- a QLoRA fine-tuned open-source LLM (Qwen-2.5-7B-Instruct or Llama-3.1-8B-Instruct) served locally in quantized form;
+- a QLoRA fine-tuned open-source LLM (Qwen-2.5-7B-Instruct or Llama-3.1-8B-Instruct) served locally in quantized form
+  (brief requirement; the GGUF served here has unconfirmed provenance, see "Which LLM" below);
 - a RAG pipeline over ESC clinical guidelines in a vector database;
 - a 3-agent LangGraph network with Pydantic guardrails;
 - automated tests (Pytest, coverage) and a GitHub Actions CI/CD pipeline.
@@ -34,7 +35,7 @@ Design, evaluate and deploy an end-to-end medical decision platform that combine
 
 | # | Service | Role | Code lives in |
 |---|---------|------|---------------|
-| 1 | `llm-server` | Ollama/vLLM serving the quantized fine-tuned LLM | `llm_finetuning/`, `docker/llm-server/` |
+| 1 | `llm-server` | Ollama serving the quantized LLM (default: colleague-provided GGUF, provenance unconfirmed) | `llm_finetuning/`, `docker/llm-server/` |
 | 2 | `vector-db` | Qdrant/ChromaDB for ESC guideline embeddings | `rag_engine/`, `docker/vector-db/` |
 | 3 | `audio-engine` | Preprocessing, benchmark, ONNX inference | `audio_engine/`, `docker/audio-engine/` |
 | 4 | `agent-orchestrator` | LangGraph agents + Pydantic guardrails | `agents/`, `docker/agent-orchestrator/` |
@@ -124,10 +125,16 @@ It uses the installed Microsoft Edge browser channel and saves screenshots under
 set the `PYTHON` environment variable when the project dependencies are installed in another
 Python environment.
 
-## Docker Compose (React frontend)
+## Docker Compose
 
 Install and start Docker Desktop, then open PowerShell at the project root. The existing
 `audio_engine/artifacts/models/` directory must contain the exported models.
+
+The canonical Compose file is `docker/docker-compose.yml` (location required by the brief). The
+root `docker-compose.yml` only `include:`s it, so every command below runs from the repository
+root. `docker compose -f docker/docker-compose.yml ...` gives exactly the same stack.
+
+### Core app (default)
 
 ```powershell
 cd "C:\Users\azizb\Downloads\CardioAgent-Ops"
@@ -135,22 +142,82 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build
 ```
 
-Compose starts MLflow, the FastAPI backend, and the React frontend. Open the React app at
-`http://localhost:5173`, the API health endpoint at `http://localhost:8000/health`, and MLflow at
-`http://localhost:5000`. The app-facing `VITE_API_URL` and `MLFLOW_PUBLIC_URL` default to those
-localhost addresses. If you change them, use addresses reachable by the browser; Compose-only
-hostnames such as `audio-engine` are not browser URLs.
+Starts MLflow, the analysis API (`audio-engine`), the React frontend and the Chroma vector
+database (`vector-db`). Open the React app at `http://localhost:3000`, the API health endpoint at
+`http://localhost:8000/health`, MLflow at `http://localhost:5000` and Chroma at
+`http://localhost:8002/api/v2/heartbeat`. The app-facing `VITE_API_URL` and `MLFLOW_PUBLIC_URL`
+default to those localhost addresses. If you change them, use addresses reachable by the browser;
+Compose-only hostnames such as `audio-engine` are not browser URLs.
 
-Press `Ctrl+C` to stop the foreground Compose run, then use `docker compose down`. MLflow data is
-kept in the `mlflow_data` volume; do not add `-v` if you want to retain it.
+### LLM, RAG and agents (`agents` profile)
 
-The original Streamlit UI is retained as an optional legacy service. To start it alongside the
-React app, use:
+```powershell
+docker compose --profile agents up --build
+```
+
+Adds `llm-server` (Ollama, `http://localhost:11434`), `agent-orchestrator` (LangGraph,
+`http://localhost:8001`) and `api-gateway` (`http://localhost:8080`: `/health`, `/analyze_pcg`,
+`/explain`). The React frontend calls the analysis API directly; only its optional "Explain this
+result" panel calls the gateway's `/explain`.
+
+What `/explain` returns and its limits:
+
+- the five model results, each with its own label, score and threshold; there is no combined label.
+  The model exported to ONNX is marked "selected by the benchmark", never presented as the verdict
+  (selection: `docs/mlops/onnx-selection.md`);
+- `report_status`: `ok` (a real LLM answer that passed the guardrails), `no_llm` (only with
+  `MOCK_LLM`, results and passages only) or `unavailable` (LLM down, timeout, invalid JSON or a
+  guardrail broken; nothing is invented). `MOCK_AUDIO` output carries `simulated: true` and a banner;
+- the guardrails are **pattern-based checks**: they reject a combined diagnosis or vote count, a
+  contradiction of a model's label and medication doses, keep only citations to retrieved passages,
+  and add the disclaimer. They catch the common phrasings, not every possible one;
+- RAG citations name the **document only**, with no page numbers: the PDF pages are merged before
+  chunking, so the index does not store pages.
+
+#### Which LLM
+
+| Ollama name | What it is | How it is selected |
+|---|---|---|
+| `qwen2.5-7b-instruct-gguf-colleague` (**default**) | The colleague-provided GGUF, Qwen2.5-7B-Instruct, Q4_K_M. **Provenance unconfirmed**: no fine-tune metadata in the file and no training records found (`docs/mlops/llm-model-card.md`). | `OLLAMA_USE_GGUF=true` (default) |
+| `qwen2.5-7b-instruct-base` | **Base** Qwen2.5-7B-Instruct, Q4_K_M, pulled from the Ollama library. **Not fine-tuned.** | `OLLAMA_USE_GGUF=false`, `OLLAMA_MODEL=qwen2.5-7b-instruct-base`, `LLM_MODEL_NOTE=base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned` |
+
+Every `/explain` response carries `llm_model` and `llm_model_note`, so a result is never attributed
+to a model it did not come from. Measured on this project's PC (CPU, Docker limited to 12 GB RAM),
+8 golden recordings through the gateway: both models produced a guardrail-compliant report 8/8,
+40 to 70 s per report; details in `docs/report/verification/llm_*` and the model card.
+
+#### The GGUF file (not in git)
+
+The GGUF (4.4 GB) is not stored in git and never copied into an image. Put it here before starting
+the `agents` profile, then check its SHA-256:
+
+```powershell
+Copy-Item <where-you-received-it>\Qwen2.5-7B-Instruct.Q4_K_M.gguf .\llm_finetuning\export\ollama\
+(Get-FileHash .\llm_finetuning\export\ollama\Qwen2.5-7B-Instruct.Q4_K_M.gguf -Algorithm SHA256).Hash.ToLower()
+# expected: 9099664104a908b7cf3cb08d86e7c0a23868d477d0e7555c1b2f0483722e94e2
+```
+
+`llm-server` mounts `llm_finetuning/export/ollama/` read-only, checks the same SHA-256 and imports
+the file into its `ollama-data` volume once (about 20 min on Windows, the copy is slow). If the file
+is missing or the hash differs it imports nothing and stays unhealthy: there is no silent fallback.
+Without the GGUF, use the base model (table above), which `llm-server` pulls once (4.7 GB).
+
+Machine: 7B Q4_K_M needs about 6 GB of RAM for Ollama; give Docker at least 12 GB
+(`%UserProfile%\.wslconfig`: `[wsl2]` then `memory=12GB`) and keep 25 GB of disk free. The first
+`/explain` request also indexes the ESC guideline PDFs into Chroma and downloads the multilingual
+embedding model; later requests reuse both.
+
+### Legacy Streamlit UI (`legacy` profile)
 
 ```powershell
 docker compose --profile legacy up --build
 ```
 
 The Streamlit app is then available at `http://localhost:8501`.
+
+### Stopping
+
+Press `Ctrl+C` to stop a foreground run, then use `docker compose down`. MLflow, Chroma and Ollama
+data are kept in the `mlflow-data`, `chroma-data` and `ollama-data` volumes; never add `-v`.
 
 These predictions are for an educational project only and are not intended for medical diagnosis.

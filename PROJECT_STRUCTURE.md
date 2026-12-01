@@ -247,8 +247,8 @@ cardioagent-ops/
 
 | Directory | Origin | Purpose / what will be developed |
 |---|---|---|
-| `docker/` | PDF | Docker infrastructure; one Dockerfile per micro-service and the `docker-compose.yml` (to be created). |
-| `docker/llm-server/` | PDF | Service 1: Ollama or vLLM serving the quantized fine-tuned LLM. |
+| `docker/` | PDF | Docker infrastructure; one Dockerfile per micro-service and `docker-compose.yml`. |
+| `docker/llm-server/` | PDF | Service 1: Ollama serving the quantized LLM (default: colleague-provided GGUF, provenance unconfirmed; base model selectable). |
 | `docker/vector-db/` | PDF | Service 2: Qdrant or ChromaDB. |
 | `docker/audio-engine/` | PDF | Service 3: Python image with ONNX Runtime and Librosa. |
 | `docker/agent-orchestrator/` | PDF | Service 4: Python image hosting the LangGraph graph and Pydantic guardrails. |
@@ -368,5 +368,5 @@ cardioagent-ops/
 ## Notes
 
 - The brief mandates these deliverable names, which the layout follows: `01_eda_data_wrangling.ipynb`, `audio_engine/`, `llm_finetuning/`, `rag_engine/`, `agents/`, `api/` (`main.py`), `docker/`, `tests/` (`test_audio.py`, `test_api.py`, `test_agents.py`), `.github/workflows/mlops-ci-cd.yml`, `cardio_model.onnx`.
-- `docker-compose.yml` is expected inside `docker/` as in the brief. Running it from the repo root would use `docker compose -f docker/docker-compose.yml up --build`; see `TECHNOLOGY_DECISIONS.md`.
+- `docker-compose.yml` is expected inside `docker/` as in the brief. A thin root `docker-compose.yml` includes it, so `docker compose up --build` works from the repo root.
 - Service 4 `agent-orchestrator` is built from `agents/`, and Service 5 `api-gateway` from `api/`. Each Dockerfile lives in its own `docker/<service>/` folder.

@@ -7,6 +7,8 @@
     <meta name="description" content="Educational heart sound model analysis lab" />
     <title>Heart Sound Model Lab</title>
     <script src="/config.js"></script>
+    <!-- apply the saved light/dark choice before first paint (no flash) -->
+    <script>try{var t=localStorage.getItem("heart-lab-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
   </head>
   <body>
     <div id="root"></div>

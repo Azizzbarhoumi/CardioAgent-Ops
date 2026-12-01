@@ -1,0 +1,14 @@
+# Shell scripts run inside Linux containers: always LF, even on Windows checkouts
+# (core.autocrlf=true turned them into CRLF and nginx could not run 40-runtime-config.sh).
+*.sh text eol=lf
+
+# Binary documents: never convert line endings
+*.pdf binary
+*.onnx binary
+
+# Fold manifests are hashed byte for byte (split_manifest_sha in the saved results and MLflow):
+# keep them LF on Windows checkouts too (core.autocrlf=true turned them into CRLF in a clean clone).
+Data/processed/splits/**/*.csv text eol=lf
+
+# Ollama Modelfiles are read inside the Linux container (chat template, stop tokens): always LF
+docker/llm-server/Modelfile* text eol=lf

@@ -1,0 +1,91 @@
+{
+  "model_key": "vgg16_transfer",
+  "display_name": "Transfer Learning (VGG16)",
+  "source_file": "audio_engine/artifacts/models/vgg16_transfer_v3.keras",
+  "source_sha256": "182a797d22cca23e4010090fb3a6dd7cc3b3d0ea03977177248c519b6fc657aa",
+  "onnx_file": "audio_engine/artifacts/cardio_model.onnx",
+  "onnx_sha256": "f929f955398fcd70a526ff2a233260f23b64137d674b301d365c7f1dde8882f8",
+  "input_kind": "vgg16_image",
+  "input_name": "input",
+  "input": "gray log-Mel uint8 resized to 224x224, gray->RGB, vgg16.preprocess_input",
+  "output": "P(abnormal), shape (1, 1)",
+  "score_type": "probability",
+  "threshold": 0.49647918343544006,
+  "label_rule": "P(abnormal) >= threshold (chosen on validation)",
+  "training_run_id": "962ee9792a2844a6913c935253fdb9d9",
+  "benchmark_parent_run_id": "b23e923fbb5e4445a7acdd5bc07766bd",
+  "cv_test_metrics": {
+    "recall": 0.8847,
+    "specificity": 0.676,
+    "balanced_accuracy": 0.7804,
+    "roc_auc": 0.8564,
+    "f1": 0.5922,
+    "accuracy": 0.7234
+  },
+  "selection": "highest mean test recall on the abnormal class (benchmark v3, patient-grouped 3-fold CV); statistically tied with SVM (RBF) within one std, see docs/mlops/onnx-selection.md",
+  "equivalence_check": {
+    "tolerance_abs": 0.0001,
+    "max_abs_diff": 6.258487701416016e-07,
+    "same_labels": true,
+    "per_wav": [
+      {
+        "wav": "pascal_extra_201104021355.wav",
+        "keras": 0.6599799990653992,
+        "onnx": 0.6599795818328857,
+        "label_keras": 1,
+        "label_onnx": 1
+      },
+      {
+        "wav": "pascal_murmur_197_1308141235553_D.wav",
+        "keras": 0.6632163524627686,
+        "onnx": 0.6632164120674133,
+        "label_keras": 1,
+        "label_onnx": 1
+      },
+      {
+        "wav": "pascal_normal_246_1309199278902_D.wav",
+        "keras": 0.6835474371910095,
+        "onnx": 0.6835476160049438,
+        "label_keras": 1,
+        "label_onnx": 1
+      },
+      {
+        "wav": "pascal_normal_296_1311682952647_A1.wav",
+        "keras": 0.4312826693058014,
+        "onnx": 0.4312829375267029,
+        "label_keras": 0,
+        "label_onnx": 0
+      },
+      {
+        "wav": "physio_training-b_b0001.wav",
+        "keras": 0.6455138325691223,
+        "onnx": 0.645513653755188,
+        "label_keras": 1,
+        "label_onnx": 1
+      },
+      {
+        "wav": "physio_training-b_b0455.wav",
+        "keras": 0.4407719671726227,
+        "onnx": 0.44077134132385254,
+        "label_keras": 0,
+        "label_onnx": 0
+      },
+      {
+        "wav": "physio_training-c_c0015.wav",
+        "keras": 0.8830209970474243,
+        "onnx": 0.8830214738845825,
+        "label_keras": 1,
+        "label_onnx": 1
+      },
+      {
+        "wav": "physio_training-e_e01899.wav",
+        "keras": 0.3615734577178955,
+        "onnx": 0.3615734279155731,
+        "label_keras": 0,
+        "label_onnx": 0
+      }
+    ],
+    "latency_ms_onnx_median": 52.4,
+    "latency_ms_keras_median": 183.4
+  }
+}

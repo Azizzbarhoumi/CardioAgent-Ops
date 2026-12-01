@@ -62,9 +62,9 @@ test('golden wavs: every displayed label / score / threshold matches the v3 snap
       // display has 4 decimals: allow half a display unit plus the snapshot tolerance
       row(`${wav} ${key} score`, expScore.toFixed(4), v.score, Math.abs(Number(v.score) - expScore) <= 5e-5 + 1e-4);
       row(`${wav} ${key} threshold`, expThr.toFixed(4), v.thr, v.thr === expThr.toFixed(4));
-      const tableRow = page.locator(`tr[data-row-key="${key}"]`);
-      const tScore = (await tableRow.locator('[data-col="score"]').innerText()).trim();
-      row(`${wav} ${key} table = card`, v.score, tScore, tScore === v.score);
+      // the collapsed lane is the summary row: its values are on screen without expanding anything
+      const seen = await v.card.locator('.lane-row').getByTestId('score').isVisible() && await v.card.locator('.lane-row').getByTestId('threshold').isVisible();
+      row(`${wav} ${key} visible in collapsed lane`, true, seen, seen);
     }
   }
   expect(report.filter(r => !r.ok), JSON.stringify(report.filter(r => !r.ok), null, 1)).toEqual([]);
@@ -99,6 +99,7 @@ test('every MLflow link points to the intended run', async ({ page, request }) =
     const r = await (await request.get(`${MLFLOW}/api/2.0/mlflow/runs/get?run_id=${id}`)).json();
     return Object.fromEntries((r.run?.data?.tags ?? []).map((t: { key: string; value: string }) => [t.key, t.value]));
   };
+  await page.getByTestId('expand-all').click(); // the links live in the expanded part of each lane
   for (const r of body.results) {
     const card = page.locator(`article.model-card[data-model-key="${r.model_key}"]`);
     const cv = await card.getByRole('link', { name: /3-fold results in MLflow/ }).getAttribute('href');
@@ -124,34 +125,45 @@ test('every MLflow link points to the intended run', async ({ page, request }) =
   expect(report.filter(r => !r.ok && /link|run|button/.test(r.check)), 'link rows').toEqual([]);
 });
 
-test('playhead moves on waveform and spectrogram while the audio plays', async ({ page }) => {
+test('one playhead crosses waveform and spectrogram, on the spectrogram plot box, and moves while the audio plays', async ({ page }) => {
   test.setTimeout(300_000);
   await page.goto('/');
-  await analyzeFile(page, resolve(root, 'samples/physionet_a0296_abnormal.wav'));
-  const wave0 = Number(await page.getByTestId('wave-playhead').getAttribute('data-x'));
-  const mel0 = Number(await page.getByTestId('mel-playhead').getAttribute('data-left'));
+  const body = await analyzeFile(page, resolve(root, 'samples/physionet_a0296_abnormal.wav'));
+  const geo = await page.evaluate(() => {
+    const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const ph = box('[data-testid="playhead"]'), wave = box('.row-wave .plot'), mel = box('.row-mel'), overlay = box('.traces .overlay'), deck = box('.deck');
+    return { phTop: ph.top, phBottom: ph.bottom, waveTop: wave.top, melBottom: mel.bottom, oLeft: overlay.left - deck.left - 1, oRight: overlay.right - deck.left - 1, deckW: deck.width - 2, waveLeft: wave.left, waveRight: wave.right, oL: overlay.left, oR: overlay.right };
+  });
+  const ax = body.mel_spectrogram_axes;
+  row('playhead spans waveform + spectrogram', `${geo.waveTop.toFixed(0)}..${geo.melBottom.toFixed(0)}`, `${geo.phTop.toFixed(0)}..${geo.phBottom.toFixed(0)}`, geo.phTop <= geo.waveTop + 1 && geo.phBottom >= geo.melBottom - 1);
+  row('plot column = spectrogram plot box (left)', (ax.left * geo.deckW).toFixed(1), geo.oLeft.toFixed(1), Math.abs(ax.left * geo.deckW - geo.oLeft) <= 1.5);
+  row('plot column = spectrogram plot box (right)', (ax.right * geo.deckW).toFixed(1), geo.oRight.toFixed(1), Math.abs(ax.right * geo.deckW - geo.oRight) <= 1.5);
+  row('waveform plot = playhead column', `${geo.oL.toFixed(1)}..${geo.oR.toFixed(1)}`, `${geo.waveLeft.toFixed(1)}..${geo.waveRight.toFixed(1)}`, Math.abs(geo.waveLeft - geo.oL) <= 1 && Math.abs(geo.waveRight - geo.oR) <= 1);
+  const left0 = Number(await page.getByTestId('playhead').getAttribute('data-left'));
   await page.evaluate(async () => { const a = document.querySelector('audio')!; a.muted = true; await a.play(); });
   await page.waitForTimeout(2500);
   const t = await page.evaluate(() => document.querySelector('audio')!.currentTime);
-  const wave1 = Number(await page.getByTestId('wave-playhead').getAttribute('data-x'));
-  const mel1 = Number(await page.getByTestId('mel-playhead').getAttribute('data-left'));
+  const left1 = Number(await page.getByTestId('playhead').getAttribute('data-left'));
+  const expected = (t / body.duration_s) * 100;
   row('audio advanced', '> 1 s', t.toFixed(2), t > 1);
-  row('waveform playhead moved', `> ${wave0}`, wave1, wave1 > wave0);
-  row('spectrogram playhead moved', `> ${mel0}`, mel1, mel1 > mel0);
-  expect(t).toBeGreaterThan(1); expect(wave1).toBeGreaterThan(wave0); expect(mel1).toBeGreaterThan(mel0);
+  row('playhead moved', `> ${left0}`, left1, left1 > left0);
+  row('playhead position = audio time', expected.toFixed(2), left1.toFixed(2), Math.abs(left1 - expected) < 2);
+  expect(report.filter(r => !r.ok && /playhead|plot|audio/.test(r.check)), 'playhead rows').toEqual([]);
 });
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const [w, h, tag] of [[1440, 900, 'desktop'], [820, 1180, 'tablet'], [390, 844, 'phone']] as const) {
     test(`layout ${scheme} ${tag}: no horizontal scroll, no text overflow, screenshots`, async ({ page }) => {
       test.setTimeout(300_000);
-      await page.emulateMedia({ colorScheme: scheme });
+      // reduced motion: screenshots show the settled state, not a frame of the entry animation
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await page.setViewportSize({ width: w, height: h });
       await page.goto('/');
       await analyzeFile(page, resolve(root, 'samples/physionet_a0296_abnormal.wav'));
-      const cols = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="channel-grid"]')!).gridTemplateColumns.split(' ').length);
-      const expCols = tag === 'desktop' ? 3 : tag === 'tablet' ? 2 : 1;
-      row(`${scheme} ${tag} grid columns`, expCols, cols, cols === expCols);
+      const lanes = await page.evaluate(() => [...document.querySelectorAll('[data-testid="model-lanes"] article.lane')].map(l => Math.round(l.getBoundingClientRect().height)));
+      row(`${scheme} ${tag} 5 collapsed lanes of equal height`, '5 equal', lanes.join(','), lanes.length === 5 && new Set(lanes).size === 1);
+      const lefts = await page.evaluate(() => new Set([...document.querySelectorAll('[data-testid="model-lanes"] article.lane')].map(l => Math.round(l.getBoundingClientRect().left))).size);
+      row(`${scheme} ${tag} lanes in one column`, 1, lefts, lefts === 1);
       for (const name of ['Analyze', 'Benchmark', 'Models']) {
         if (name !== 'Analyze') await page.getByRole('button', { name, exact: true }).click();
         if (name === 'Benchmark') await expect(page.getByTestId('benchmark-table')).toBeVisible({ timeout: 120_000 });
@@ -163,6 +175,16 @@ for (const scheme of ['light', 'dark'] as const) {
         row(`${scheme} ${tag} ${name} horizontal scroll`, 0, over, over <= 0);
         row(`${scheme} ${tag} ${name} overflowing elements in cards`, 0, clipped, clipped === 0);
         if (tag !== 'tablet') await page.screenshot({ path: resolve(figDir, `${name.toLowerCase()}_${scheme}_${tag}.png`), fullPage: true });
+        if (name === 'Analyze') {
+          await page.getByTestId('expand-all').click();
+          const overX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          const clippedX = await page.evaluate(() => [...document.querySelectorAll('.ch, .ch *')].filter(e => {
+            const el = e as HTMLElement; return el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible' && el.clientWidth > 0 && !el.closest('.ts');
+          }).length);
+          row(`${scheme} ${tag} Analyze expanded horizontal scroll`, 0, overX, overX <= 0);
+          row(`${scheme} ${tag} Analyze expanded overflowing elements in lanes`, 0, clippedX, clippedX === 0);
+          if (tag !== 'tablet') await page.screenshot({ path: resolve(figDir, `analyze_expanded_${scheme}_${tag}.png`), fullPage: true });
+        }
       }
       if (scheme === 'light' && tag !== 'tablet') {
         await page.getByRole('button', { name: 'Analyze', exact: true }).click();
@@ -182,6 +204,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/');
     await analyzeFile(page, resolve(root, 'samples/physionet_a0296_abnormal.wav'));
+    await page.getByTestId('expand-all').click(); // audit the lane details too, not only the summary rows
     const out: { view: string; id: string; impact: string; nodes: number; help: string }[] = [];
     for (const name of ['Analyze', 'Benchmark', 'History', 'Models']) {
       if (name !== 'Analyze') await page.getByRole('button', { name, exact: true }).click();

@@ -22,7 +22,10 @@ frontend/playwright-report/
 # Large data and model artifacts (tracked via MLflow / data versioning, not Git)
 *.wav
 *.onnx
+!audio_engine/artifacts/cardio_model.onnx
+!audio_engine/artifacts/cardio_model_svm_rbf.onnx
 *.gguf
+!docker/llm-server/Modelfile.gguf
 *.safetensors
 *.pt
 *.pth
@@ -66,3 +69,7 @@ design-demos/shots/
 frontend/test-results/
 frontend/e2e/screenshots/
 frontend/tsconfig.tsbuildinfo
+
+# Local assistant tooling (never committed)
+.claude/
+CLAUDE.md

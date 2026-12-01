@@ -1,0 +1,110 @@
+name: mlops-ci-cd
+
+# Runs on a clean checkout: no private datasets (ourdataset/, wav recordings),
+# no fine-tuned GGUF, no MLflow database. Tests that need those are marked
+# `requires_private_data` and skipped here; run them locally with plain `pytest`.
+# Docker images are built to prove the Dockerfiles work; nothing is pushed.
+
+on:
+  push:
+    branches: [main, "integration/**", "feat/**", "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RAG_FORCE_HASH_EMBEDDINGS: "true"   # no embedding-model download in CI
+      QDRANT_IN_MEMORY: "true"
+      MOCK_LLM: "true"
+      TF_CPP_MIN_LOG_LEVEL: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-test.txt
+            requirements-api.txt
+            agents/requirements.txt
+            rag_engine/requirements.txt
+      - name: Install dependencies (no PyTorch / PEFT: fine-tuning is Colab-only)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-test.txt
+          pip install -r agents/requirements.txt
+          grep -v '^sentence-transformers' rag_engine/requirements.txt > /tmp/rag-ci.txt
+          pip install -r /tmp/rag-ci.txt
+          pip install -r api_gateway/requirements.txt
+      - name: Run tests with coverage
+        run: |
+          pytest -m "not requires_private_data" \
+            --cov=api --cov=audio_engine --cov=agents --cov=rag_engine --cov=api_gateway --cov=llm_finetuning \
+            --cov-report=xml:coverage.xml --cov-report=term \
+            --junitxml=pytest-report.xml
+      - name: Coverage summary
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET, os
+          if os.path.exists("coverage.xml"):
+              r = ET.parse("coverage.xml").getroot()
+              print(f"### Python coverage: {float(r.get('line-rate', 0)) * 100:.1f}% lines")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-coverage
+          path: |
+            coverage.xml
+            pytest-report.xml
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Component tests with coverage
+        run: npx vitest run --coverage --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=json-summary
+      - name: Type-check and build
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # One job per image so each build gets a fresh runner disk.
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [mlflow, audio-engine, react-frontend, vector-db, llm-server, agent-orchestrator, api-gateway]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.service }} (no push)
+        run: docker compose --profile agents build ${{ matrix.service }}
+      - name: Image size
+        run: docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -i cardioagent | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,199 @@
+# CardioAgent-Ops: Docker Compose configuration (canonical file, in docker/ per the brief).
+# The root docker-compose.yml includes this file, so from the repo root:
+#   docker compose up --build                    core: mlflow, audio-engine, react-frontend, vector-db
+#   docker compose --profile agents up --build   + llm-server, agent-orchestrator, api-gateway
+#   docker compose --profile legacy up --build   + old Streamlit UI
+# Never use `down -v`: it deletes the MLflow, Chroma and Ollama volumes.
+name: cardioagent-ops
+
+services:
+  mlflow:
+    build:
+      context: ..
+      dockerfile: docker/mlflow-server/Dockerfile
+    ports:
+      - "${MLFLOW_PORT:-5000}:5000"
+    volumes:
+      # Persistent MLflow backend store (SQLite) + artifact store; survives restarts and `down` (never use `down -v`).
+      - mlflow_data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=5)"]
+      interval: 20s
+      timeout: 10s
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      default:
+        aliases:
+          - mlflow-server
+
+  audio-engine:
+    build:
+      context: ..
+      dockerfile: docker/audio-engine/Dockerfile
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow-server:5000
+      MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}
+      MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT: "true"
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173}
+      MODEL_DIR: /app/audio_engine/artifacts/models
+      MODEL_MANIFEST_PATH: /app/audio_engine/artifacts/models/model_manifest.json
+      API_MAX_UPLOAD_BYTES: ${API_MAX_UPLOAD_BYTES:-20971520}
+      MIN_AUDIO_SECONDS: ${MIN_AUDIO_SECONDS:-0.25}
+      MAX_AUDIO_SECONDS: ${MAX_AUDIO_SECONDS:-120}
+      TF_CPP_MIN_LOG_LEVEL: "2"
+      SAMPLES_DIR: /app/samples
+    volumes:
+      - ../audio_engine/artifacts/models:/app/audio_engine/artifacts/models:ro
+      - ../samples:/app/samples:ro
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, json; r=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)); assert r['models_loaded'], r"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
+    restart: unless-stopped
+
+  react-frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../docker/react-frontend/Dockerfile
+      additional_contexts:
+        dockerconf: ./react-frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}
+    environment:
+      API_URL: ${VITE_API_URL:-http://localhost:8000}
+      MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}
+    ports:
+      - "${APP_PORT:-3000}:80"
+    depends_on:
+      audio-engine:
+        condition: service_healthy
+    restart: unless-stopped
+
+  streamlit:
+    profiles:
+      - legacy
+    build:
+      context: ..
+      dockerfile: docker/frontend/Dockerfile
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://audio-engine:8000
+      MLFLOW_PUBLIC_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5000}
+    depends_on:
+      audio-engine:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vector-db:
+    build:
+      context: ..
+      dockerfile: docker/vector-db/Dockerfile
+    ports:
+      - "${VECTOR_DB_PORT:-8002}:8000"
+    volumes:
+      - chroma_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000 && printf \"GET /api/v2/heartbeat HTTP/1.0\r\n\r\n\" >&3 && grep -q 200 <&3' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    restart: unless-stopped
+
+  llm-server:
+    profiles:
+      - agents
+    build:
+      context: ..
+      dockerfile: docker/llm-server/Dockerfile
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
+      # Default: the colleague-provided GGUF, mounted read-only from llm_finetuning/export/ollama/ (not in git,
+      # not in the image), SHA-256 checked before import; provenance unconfirmed (docs/mlops/llm-model-card.md).
+      # Base model instead: OLLAMA_USE_GGUF=false, OLLAMA_MODEL=qwen2.5-7b-instruct-base and LLM_MODEL_NOTE set to
+      # "base Qwen2.5-7B-Instruct Q4_K_M (Ollama library), not fine-tuned" (pulls {OLLAMA_BASE_MODEL} from the Ollama library).
+      OLLAMA_USE_GGUF: ${OLLAMA_USE_GGUF:-true}
+      GGUF_SHA256: ${GGUF_SHA256:-9099664104a908b7cf3cb08d86e7c0a23868d477d0e7555c1b2f0483722e94e2}
+      OLLAMA_BASE_MODEL: ${OLLAMA_BASE_MODEL:-qwen2.5:7b-instruct}
+    volumes:
+      - ollama_data:/root/.ollama
+      - ../llm_finetuning/export/ollama:/models:ro
+    restart: unless-stopped
+
+  agent-orchestrator:
+    profiles:
+      - agents
+    build:
+      context: ..
+      dockerfile: docker/agent-orchestrator/Dockerfile
+    ports:
+      - "${ORCHESTRATOR_PORT:-8001}:8001"
+    environment:
+      AUDIO_ENGINE_URL: http://audio-engine:8000
+      OLLAMA_BASE_URL: http://llm-server:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
+      LLM_MODEL_NAME: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
+      LLM_MODEL: ${OLLAMA_MODEL:-qwen2.5-7b-instruct-gguf-colleague}
+      # Shown in every /explain response next to llm_model, so no result is attributed to a fine-tune it is not.
+      LLM_MODEL_NOTE: ${LLM_MODEL_NOTE:-colleague-provided GGUF, Qwen2.5-7B-Instruct Q4_K_M; provenance unconfirmed (no fine-tune metadata or training records found)}
+      # CPU 7B: model load ~20 s + prompt eval of the RAG context; 15 s made the LLM silently fall back
+      AGENT_HTTP_TIMEOUT_S: ${AGENT_HTTP_TIMEOUT_S:-240}
+      RAG_VECTOR_STORE: chroma
+      VECTOR_DB_HOST: vector-db
+      VECTOR_DB_PORT: "8000"
+      RAG_ALLOW_MODEL_DOWNLOAD: "true"
+      MLFLOW_TRACKING_URI: http://mlflow-server:5000
+      MOCK_AUDIO: ${MOCK_AUDIO:-false}
+    volumes:
+      # ESC guideline PDFs are excluded from the image (.dockerignore: Data) and mounted read-only.
+      - ../Data/external/esc_guidelines:/app/Data/external/esc_guidelines:ro
+      - hf_cache:/cache/huggingface
+    depends_on:
+      audio-engine:
+        condition: service_healthy
+      vector-db:
+        condition: service_healthy
+      llm-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api-gateway:
+    profiles:
+      - agents
+    build:
+      context: ..
+      dockerfile: docker/api-gateway/Dockerfile
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      AUDIO_ENGINE_URL: http://audio-engine:8000
+      ORCHESTRATOR_URL: http://agent-orchestrator:8001
+    depends_on:
+      audio-engine:
+        condition: service_healthy
+      agent-orchestrator:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mlflow_data:
+    name: mlflow-data
+  chroma_data:
+    name: chroma-data
+  ollama_data:
+    name: ollama-data
+  hf_cache:
+    name: hf-cache
